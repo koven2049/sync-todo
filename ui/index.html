@@ -1,0 +1,1687 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>项目待办</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  html.standalone body {
+    padding: 16px;
+    background: radial-gradient(circle at 20% 15%, #2a3444, #151922);
+    min-height: 100vh;
+    overflow: auto;
+  }
+  * { box-sizing: border-box; }
+  #app { width: 340px; }
+  .note {
+    position: relative;
+    width: 340px;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 1.45;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 10px 32px rgba(0, 0, 0, .2);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  html.tauri .note { box-shadow: none; }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .note { background: var(--bg-solid); }
+  }
+  button {
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    padding: 0;
+  }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  button:hover, label:hover { background: var(--hover); }
+  button:disabled { opacity: .55; cursor: default; }
+
+  .bar, .head, .project, label, .palette {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+  }
+  .bar { flex: none; gap: 5px; padding: 0 12px 0 15px; height: 50px; }
+  .head { flex: 1; min-width: 0; cursor: grab; height: 100%; }
+  .head:active { cursor: grabbing; }
+  strong {
+    font-weight: 600;
+    font-size: 14px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .head strong { font-size: 15px; }
+  .control, nav button {
+    font-size: 11px;
+    height: 24px;
+    padding: 0 9px;
+    border-radius: 13px;
+    color: var(--ink);
+    background: var(--wash);
+    white-space: nowrap;
+  }
+  .control { min-width: 46px; text-align: center; }
+  .control.icon-btn {
+    min-width: 26px;
+    width: 26px;
+    padding: 0;
+    display: inline-grid;
+    place-items: center;
+    font-size: 13px;
+    line-height: 1;
+  }
+  .control.icon-btn.pin-btn svg { transition: transform .15s ease; transform: rotate(38deg); }
+  .control.icon-btn.pin-btn[aria-pressed="true"] { color: var(--on); background: var(--accent); }
+  .control.icon-btn.pin-btn[aria-pressed="true"] svg { transform: rotate(0deg); }
+  .control:hover, nav button:hover { background: var(--hover); }
+  .control.primary {
+    color: var(--on);
+    background: var(--accent);
+    font-weight: 600;
+  }
+  .control.primary:hover { filter: brightness(1.05); }
+
+  .mark {
+    flex: none;
+    color: var(--on);
+    font-weight: 700;
+    background: var(--accent);
+    border-radius: 6px;
+    width: 18px;
+    height: 18px;
+    line-height: 18px;
+    text-align: center;
+    font-size: 12px;
+  }
+  .count, .active { color: var(--accent); font-weight: 600; }
+
+  .body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 15px;
+  }
+  .body::-webkit-scrollbar { width: 5px; }
+  .body::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+
+  nav { display: flex; gap: 5px; flex-wrap: wrap; padding-bottom: 11px; }
+  nav button { padding: 0 8px; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  nav button[aria-pressed="true"] {
+    color: var(--on);
+    background: var(--accent);
+    font-weight: 600;
+  }
+  .views { flex: none; padding: 0 15px 8px; }
+  article { border-top: 1px solid var(--line); padding: 9px 0; }
+
+  .restoreHint {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    margin-bottom: 9px;
+    padding: 3px 4px 3px 10px;
+    border-radius: 8px;
+    background: var(--wash);
+    color: var(--ink);
+    font-size: 12px;
+  }
+  .restoreHint button {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    font: 17px/24px -apple-system, sans-serif;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .projectRow, .taskRow { display: flex; gap: 6px; align-items: center; }
+  .taskRow label { flex: 1; min-width: 0; }
+  .trash {
+    flex: none;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    height: 24px;
+    width: 24px;
+    border-radius: 7px;
+  }
+  .trash:hover { color: #ec4747; }
+  .project { flex: 1; min-width: 0; border-radius: 6px; padding: 3px 1px; }
+  .remain { margin-left: auto; white-space: nowrap; }
+  .chevron {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border: solid var(--muted);
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+    margin: -3px 3px 0 2px;
+  }
+  .chevron.closed { transform: rotate(-45deg); margin-top: 0; }
+
+  .stage { margin-top: 8px; }
+  .active, .sub, footer, .remain { font-size: 11px; }
+  .sub, footer, .remain { color: var(--muted); }
+  .dot {
+    display: inline-block;
+    border-radius: 50%;
+    width: 5px;
+    height: 5px;
+    margin: 0 5px 2px;
+    background: currentColor;
+  }
+  label {
+    margin: 1px -5px;
+    padding: 4px 5px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  input[type="checkbox"] {
+    margin: 0;
+    width: 15px;
+    height: 15px;
+    accent-color: var(--accent);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .title { flex: 1; overflow-wrap: anywhere; }
+  .done .title { text-decoration: line-through; color: var(--muted); }
+  .tag {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 10px;
+    background: var(--wash);
+    max-width: 34%;
+    overflow-wrap: anywhere;
+  }
+  footer { margin-top: 9px; }
+
+  .bottom { flex: none; position: relative; min-height: 40px; padding-bottom: 18px; }
+  .noticeWide {
+    padding: 4px 15px 1px;
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--accent);
+    font-weight: 500;
+  }
+  .bottomRow { position: relative; height: 22px; }
+  .palette { justify-content: flex-end; padding: 5px 16px 0; gap: 9px; }
+  .swatch {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border: 1px solid rgba(0, 0, 0, .14);
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .4);
+  }
+  .swatch[aria-pressed="true"] { outline: 1.5px solid var(--ink); outline-offset: 2px; }
+  .swatch:hover { transform: scale(1.1); }
+
+  .grip {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    cursor: ns-resize;
+    height: 18px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .grip span {
+    pointer-events: none;
+    background: var(--muted);
+    opacity: .62;
+    height: 4px;
+    width: 40px;
+    border-radius: 3px;
+  }
+  .grip:hover span { opacity: 1; background: var(--accent); }
+
+  .empty { padding: 8px 0; color: var(--muted); font-size: 12px; }
+  aside { padding: 0 15px 6px; font-size: 11px; color: var(--accent); }
+  .notice {
+    position: absolute;
+    top: 0;
+    left: 15px;
+    font-size: 11px;
+    line-height: 24px;
+    color: var(--muted);
+  }
+  .recover {
+    color: var(--accent);
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 0 7px;
+    line-height: 23px;
+  }
+  .notice .recover { margin-left: 5px; background: var(--wash); }
+
+  .dialog { justify-content: center; padding: 16px; min-height: 154px; }
+  .prompt { overflow: auto; overflow-wrap: anywhere; font-size: 12px; }
+  .prompt strong { white-space: normal; display: block; }
+  .confirmPath { margin-top: 3px; font-size: 11px; color: var(--muted); }
+  .prompt p { margin: 6px 0 0; color: var(--muted); line-height: 1.55; }
+  .actions {
+    display: flex;
+    justify-content: flex-start;
+    flex-direction: row-reverse;
+    gap: 9px;
+    flex: none;
+    margin-top: 14px;
+  }
+  .actions .control { height: 28px; min-width: 64px; font-size: 12px; padding: 0 12px; }
+  .actions .danger { color: #fff; background: #b82e3b; }
+  .actions .danger:hover { background: #a42431; }
+
+  .wizardHeader {
+    flex: none;
+    padding: 13px 15px 8px;
+    cursor: grab;
+  }
+  .wizardHeader:active { cursor: grabbing; }
+  .wizardTitleRow { display: flex; align-items: center; gap: 8px; }
+  .wizardTitleRow strong { font-size: 14.5px; }
+  .wizardSub {
+    margin: 5px 0 0;
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .wizardBody { padding-top: 2px; padding-bottom: 6px; }
+  .agentToolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 0 6px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .agentQuick { display: flex; gap: 5px; }
+  .miniBtn {
+    font-size: 11px;
+    padding: 1px 7px;
+    height: 20px;
+    border-radius: 10px;
+    background: var(--wash);
+    color: var(--ink);
+  }
+  .agentList {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    border-top: 1px solid var(--line);
+    padding-top: 6px;
+  }
+  .agentItem {
+    margin: 0;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: var(--wash);
+    gap: 8px;
+  }
+  .agentInfo {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .agentName { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .agentDetail { font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .agentBadge {
+    flex: none;
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 9px;
+    background: var(--line);
+    color: var(--muted);
+  }
+  .agentBadge.on { color: var(--on); background: var(--accent); font-weight: 600; }
+  .agentEmpty {
+    padding: 11px 12px;
+    border-radius: 10px;
+    background: var(--wash);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  .otherSection { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
+  .otherToggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 4px 2px;
+    border-radius: 6px;
+    font-size: 11px;
+    color: var(--muted);
+    text-align: left;
+  }
+  .otherList { border-top: 0; padding-top: 4px; }
+  .wizardFooter {
+    flex: none;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 8px 15px 13px;
+    border-top: 1px solid var(--line);
+  }
+  .wizardFooter .control { height: 28px; padding: 0 12px; font-size: 12px; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(() => {
+  'use strict';
+
+  const DONE = '@done';
+  const THEMES = [
+    ['石墨', '#333b4b', 'rgba(27,32,42,.90)', '#f6f9ff', '#c1cbd8', '#99ebcb', '#13382c', 'rgba(27,32,42,.97)'],
+    ['暖白', '#fff2d6', 'rgba(255,248,231,.95)', '#392e23', '#74614e', '#885728', '#fff7ed', 'rgba(255,248,231,.98)'],
+    ['薄荷', '#a6e7c6', 'rgba(222,247,234,.95)', '#162f2b', '#41685c', '#14624f', '#f4fffa', 'rgba(222,247,234,.98)'],
+    ['雾蓝', '#abd8ff', 'rgba(223,240,255,.95)', '#192f46', '#466380', '#245e96', '#f7fbff', 'rgba(223,240,255,.98)'],
+    ['丁香', '#d4baf7', 'rgba(240,231,255,.95)', '#342348', '#685380', '#7145a0', '#fcf8ff', 'rgba(240,231,255,.98)']
+  ];
+  const TAGS = {
+    '前端': ['#80dfff', '#00637b'],
+    '后端': ['#b6cbff', '#254c9b'],
+    '产品': ['#ffcf89', '#864400'],
+    '测试': ['#9eeac1', '#13623c'],
+    '修复': ['#ffa4aa', '#a8263c'],
+    '接口': ['#c4b0ff', '#673c9b'],
+    '调研': ['#ffb6db', '#932664'],
+    '架构': ['#93e6df', '#006764']
+  };
+
+  const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch]);
+  const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
+  const idOK = (id) => typeof id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(id);
+  const tokenOK = (tok) => typeof tok === 'string' && /^[0-9a-f]{16,64}$/.test(tok);
+  const projectKey = (p) => p.key || p.path;
+  const stagesOf = (p) => Object.entries(p.stages || {});
+  const countTasks = (p, done = false) =>
+    stagesOf(p).reduce((n, [, s]) => n + s.tasks.filter((t) => t.done === done).length, 0);
+
+  function normalizeProject(p) {
+    if (!p || typeof p !== 'object') return null;
+    if (typeof p.path !== 'string' || !p.path || typeof p.name !== 'string') return null;
+    if (p.updated_at != null && typeof p.updated_at !== 'string') return null;
+    if (p.last_agent != null && typeof p.last_agent !== 'string') return null;
+    if (p.current_stage != null && typeof p.current_stage !== 'string') return null;
+    if (!p.stages || typeof p.stages !== 'object' || Array.isArray(p.stages)) return null;
+    const cleanStages = {};
+    for (const [stageName, stageVal] of Object.entries(p.stages)) {
+      if (!stageVal || !Array.isArray(stageVal.tasks)) return null;
+      const tasks = [];
+      for (const t of stageVal.tasks) {
+        if (!t || !idOK(t.id) || typeof t.done !== 'boolean' ||
+            typeof t.title !== 'string' || typeof t.direction !== 'string') {
+          return null;
+        }
+        tasks.push({ id: t.id, title: t.title, direction: t.direction, done: t.done });
+      }
+      cleanStages[stageName] = { tasks };
+    }
+    return {
+      key: typeof p.key === 'string' ? p.key : undefined,
+      path: p.path,
+      name: p.name,
+      archived: p.archived === true,
+      updated_at: p.updated_at ?? '',
+      last_agent: p.last_agent ?? '',
+      current_stage: p.current_stage ?? '',
+      stages: cleanStages
+    };
+  }
+
+  function normalizeAgent(a) {
+    if (!a || typeof a !== 'object') return null;
+    const id = typeof a.id === 'string' && a.id.trim() ? a.id.trim() : '';
+    if (!id) return null;
+    const name = typeof a.name === 'string' && a.name.trim()
+      ? a.name.trim()
+      : (typeof a.label === 'string' && a.label.trim() ? a.label.trim() : id);
+    const detected = Boolean(a.detected ?? a.installed ?? false);
+    const enabled = Boolean(a.enabled ?? a.linked ?? a.connected ?? false);
+    const detail = typeof a.path === 'string' ? a.path
+      : (typeof a.skill_dir === 'string' ? a.skill_dir
+        : (typeof a.skillDir === 'string' ? a.skillDir
+          : (typeof a.description === 'string' ? a.description : '')));
+    return { id, name, detected, enabled, detail };
+  }
+
+  function normalizeAgentsList(raw) {
+    let data = raw;
+    if (typeof data === 'string') {
+      try { data = JSON.parse(data); } catch (_) { return []; }
+    }
+    const list = Array.isArray(data) ? data : (data && Array.isArray(data.agents) ? data.agents : []);
+    return list.map(normalizeAgent).filter(Boolean);
+  }
+
+  function normalizePrefs(raw) {
+    if (!raw) return {};
+    let v = raw;
+    if (typeof v === 'string') {
+      try { v = JSON.parse(v); } catch (_) { return {}; }
+    }
+    if (!v || typeof v !== 'object') return {};
+    const out = {};
+    if (Number.isInteger(v.theme) && THEMES[v.theme]) out.theme = v.theme;
+    if (typeof v.restoreHintDismissed === 'boolean') out.restoreHintDismissed = v.restoreHintDismissed;
+    else if (typeof v.restore_hint_dismissed === 'boolean') out.restoreHintDismissed = v.restore_hint_dismissed;
+    if (v.x === null || Number.isFinite(v.x)) out.x = v.x;
+    if (Number.isFinite(v.y)) out.y = v.y;
+    if (v.height === null || Number.isFinite(v.height)) out.height = v.height;
+    if (typeof v.folded === 'boolean') out.folded = v.folded;
+    if (Array.isArray(v.collapsed)) out.collapsed = v.collapsed.filter((k) => typeof k === 'string');
+    if (typeof v.selected === 'string') out.selected = v.selected;
+    if (typeof v.pinned === 'boolean') out.pinned = v.pinned;
+    return out;
+  }
+
+  // --- IPC Bridge Abstraction ---
+  const localListeners = { 'board-updated': new Set(), 'open-agents-modal': new Set() };
+
+  function tauriInvoke() {
+    return window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function'
+      ? window.__TAURI__.core.invoke
+      : null;
+  }
+
+  function mockAdapter() {
+    return window.__TODO_MOCK_BRIDGE__ || null;
+  }
+
+  function callBridge(mockMethod, tauriCmd, tauriArgs, fallbackVal) {
+    const mock = mockAdapter();
+    if (mock && typeof mock[mockMethod] === 'function') {
+      return Promise.resolve().then(() => mock[mockMethod](tauriArgs));
+    }
+    const invoke = tauriInvoke();
+    if (invoke) {
+      return tauriArgs === undefined ? invoke(tauriCmd) : invoke(tauriCmd, tauriArgs);
+    }
+    return Promise.resolve(typeof fallbackVal === 'function' ? fallbackVal() : fallbackVal);
+  }
+
+  const TodoBridge = {
+    getSnapshot() {
+      const mock = mockAdapter();
+      if (mock && typeof mock.getSnapshot === 'function') return Promise.resolve().then(() => mock.getSnapshot());
+      const invoke = tauriInvoke();
+      if (invoke) return invoke('get_snapshot');
+      return Promise.resolve({
+        projects: [],
+        prefs: {},
+        onboarded: true,
+        pinned: true,
+        agents: [],
+        capabilities: { always_on_top: true, global_position: true }
+      });
+    },
+    setTaskDone(id, done) {
+      const mock = mockAdapter();
+      if (mock && typeof mock.setTaskDone === 'function') return Promise.resolve().then(() => mock.setTaskDone(id, done));
+      const invoke = tauriInvoke();
+      if (invoke) return invoke('set_task_done', { id, done });
+      return Promise.resolve(null);
+    },
+    previewDelete(key) {
+      const mock = mockAdapter();
+      if (mock && typeof mock.previewDelete === 'function') return Promise.resolve().then(() => mock.previewDelete(key));
+      const invoke = tauriInvoke();
+      if (invoke) return invoke('preview_delete_project', { key });
+      return Promise.reject(new Error('unavailable'));
+    },
+    confirmDelete(key, token) {
+      const mock = mockAdapter();
+      if (mock && typeof mock.confirmDelete === 'function') return Promise.resolve().then(() => mock.confirmDelete(key, token));
+      const invoke = tauriInvoke();
+      if (invoke) return invoke('confirm_delete_project', { key, token });
+      return Promise.reject(new Error('unavailable'));
+    },
+    savePrefs(prefs) {
+      const mock = mockAdapter();
+      if (mock && typeof mock.savePrefs === 'function') return Promise.resolve().then(() => mock.savePrefs(prefs));
+      const invoke = tauriInvoke();
+      if (invoke) return invoke('save_prefs', { prefs });
+      return Promise.resolve(null);
+    },
+    setPinned(pinned) {
+      const mock = mockAdapter();
+      if (mock && typeof mock.setPinned === 'function') return Promise.resolve().then(() => mock.setPinned(pinned));
+      const invoke = tauriInvoke();
+      if (invoke) return invoke('set_pinned', { pinned });
+      return Promise.resolve(pinned);
+    },
+    scanAgents() {
+      const mock = mockAdapter();
+      if (mock && typeof mock.scanAgents === 'function') return Promise.resolve().then(() => mock.scanAgents());
+      const invoke = tauriInvoke();
+      if (invoke) return invoke('scan_agents');
+      return Promise.resolve([]);
+    },
+    applyAgents(selectedIds) {
+      const mock = mockAdapter();
+      if (mock && typeof mock.applyAgents === 'function') return Promise.resolve().then(() => mock.applyAgents(selectedIds));
+      const invoke = tauriInvoke();
+      if (invoke) return invoke('apply_agents', { selectedIds });
+      return Promise.resolve({ applied: selectedIds.length });
+    },
+    setWindowHeight(height) {
+      const mock = mockAdapter();
+      if (mock && typeof mock.setWindowHeight === 'function') return Promise.resolve().then(() => mock.setWindowHeight(height));
+      const invoke = tauriInvoke();
+      if (invoke) return invoke('set_window_height', { height });
+      return Promise.resolve(null);
+    },
+    startWindowDrag() {
+      return callBridge('startWindowDrag', 'start_window_drag', undefined, null);
+    },
+    startHeightResize() {
+      return callBridge('startHeightResize', 'start_height_resize', undefined, null);
+    },
+    resetAutoHeight() {
+      return callBridge('resetAutoHeight', 'reset_auto_height', undefined, null);
+    },
+    listen(eventName, handler) {
+      if (localListeners[eventName]) localListeners[eventName].add(handler);
+      const mock = mockAdapter();
+      if (mock && typeof mock.listen === 'function') {
+        return Promise.resolve(mock.listen(eventName, handler));
+      }
+      const tauriListen = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen;
+      if (typeof tauriListen === 'function') {
+        return tauriListen(eventName, handler);
+      }
+      return Promise.resolve(() => {
+        if (localListeners[eventName]) localListeners[eventName].delete(handler);
+      });
+    },
+    emitLocal(eventName, payload) {
+      const set = localListeners[eventName];
+      if (!set) return;
+      for (const fn of set) fn({ event: eventName, payload });
+    }
+  };
+  window.TodoBridge = TodoBridge;
+
+  // --- Safe DOM Helper (Zero innerHTML, 100% XSS Immune) ---
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function h(tag, attrs, ...children) {
+    const isSvg = tag === 'svg' || tag === 'path';
+    const el = isSvg ? document.createElementNS(SVG_NS, tag) : document.createElement(tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k === 'className') {
+          el.setAttribute('class', String(v));
+        } else if (k === 'style' && typeof v === 'object') {
+          for (const [sk, sv] of Object.entries(v)) {
+            if (sv !== undefined && sv !== null) el.style.setProperty(sk, String(sv));
+          }
+        } else if (k === 'checked' || k === 'disabled') {
+          el[k] = Boolean(v);
+          if (v) el.setAttribute(k, '');
+        } else if (k.startsWith('on') && typeof v === 'function') {
+          el.addEventListener(k.slice(2).toLowerCase(), v);
+        } else {
+          el.setAttribute(k, v === true ? 'true' : String(v));
+        }
+      }
+    }
+    const append = (child) => {
+      if (child === null || child === undefined || child === false) return;
+      if (Array.isArray(child)) {
+        for (const c of child) append(c);
+      } else if (typeof child === 'object' && child.nodeType) {
+        el.appendChild(child);
+      } else {
+        el.appendChild(document.createTextNode(String(child)));
+      }
+    };
+    for (const c of children) append(c);
+    return el;
+  }
+
+  function createTrashIcon() {
+    return h('svg', {
+      width: '14', height: '14', viewBox: '0 0 20 20', fill: 'none',
+      stroke: 'currentColor', 'stroke-width': '1.55',
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true'
+    }, h('path', { d: 'M2.5 5H17.5M7.5 5V2.5H12.5V5M4.5 5L5.3 17.3H14.7L15.5 5M8.2 8.1V14M11.8 8.1V14' }));
+  }
+
+  function createPinIcon(isPinned) {
+    return h('svg', {
+      width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none',
+      stroke: 'currentColor', 'stroke-width': '2',
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true'
+    },
+      h('path', {
+        d: 'M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z',
+        fill: isPinned ? 'currentColor' : 'none'
+      }),
+      h('path', { d: 'M12 17v5' })
+    );
+  }
+
+  function createFoldIcon(isFolded) {
+    const paths = isFolded
+      ? ['m7 6 5 5 5-5', 'm7 13 5 5 5-5']
+      : ['m17 11-5-5-5 5', 'm17 18-5-5-5 5'];
+    return h('svg', {
+      width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none',
+      stroke: 'currentColor', 'stroke-width': '2.1',
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true'
+    }, paths.map((d) => h('path', { d })));
+  }
+
+  // --- Application State ---
+  const initialState = () => ({
+    loaded: false,
+    projects: [],
+    selected: '',
+    folded: false,
+    pinned: false,
+    pending: '',
+    issue: '',
+    warning: '',
+    restoreHintDismissed: false,
+    theme: 0,
+    collapsed: [],
+    closedDone: [],
+    doneFilter: '',
+    confirm: null,
+    notice: null,
+    x: null,
+    y: 48,
+    height: null,
+    onboarded: true,
+    agents: [],
+    agentsLoading: false,
+    agentsModalOpen: false,
+    agentSelection: [],
+    agentSelectionDirty: false,
+    showUndetectedAgents: false,
+    capabilities: { always_on_top: true, global_position: true }
+  });
+
+  let state = initialState();
+  let noticeTimer = null;
+  let lastReportedHeight = null;
+  let prevBodyKey = '';
+  let wasConfirm = false;
+  let resizeObserver = null;
+  const mount = document.getElementById('app');
+
+  function updateEnvClasses() {
+    const root = document.documentElement;
+    if (!root || !root.classList) return;
+    const isTauri = Boolean(tauriInvoke() || mockAdapter());
+    root.classList.toggle('tauri', isTauri);
+    root.classList.toggle('standalone', !isTauri);
+  }
+
+  function isAutoHeightMode() {
+    return state.height === null || state.folded || Boolean(state.confirm) || Boolean(state.agentsModalOpen);
+  }
+
+  function maxAutoHeight() {
+    const avail = (window.screen && Number(window.screen.availHeight) > 0)
+      ? window.screen.availHeight
+      : (Number(window.innerHeight) > 0 ? window.innerHeight : 900);
+    return Math.max(52, Math.floor(avail * 0.78));
+  }
+
+  function syncWindowHeight(force = false) {
+    const noteEl = mount && mount.firstElementChild;
+    if (!noteEl) return;
+    if (!isAutoHeightMode()) {
+      if (Number.isFinite(state.height)) {
+        const manualH = clamp(Math.round(state.height), 170, maxAutoHeight());
+        if (force || manualH !== lastReportedHeight) {
+          lastReportedHeight = manualH;
+          TodoBridge.setWindowHeight(manualH).catch(() => {});
+        }
+      }
+      return;
+    }
+    const rect = typeof noteEl.getBoundingClientRect === 'function'
+      ? noteEl.getBoundingClientRect()
+      : { height: state.folded ? 52 : 220 };
+    const raw = Math.ceil(Number(rect.height) > 0 ? rect.height : (state.folded ? 52 : 220));
+    const ideal = clamp(raw, 52, maxAutoHeight());
+    if (force || ideal !== lastReportedHeight) {
+      lastReportedHeight = ideal;
+      TodoBridge.setWindowHeight(ideal).catch(() => {});
+    }
+  }
+
+  function setState(patch) {
+    state = { ...state, ...patch };
+    render();
+  }
+
+  function buildPrefsPayload(s = state) {
+    return {
+      x: s.x,
+      y: s.y,
+      height: s.height,
+      folded: s.folded,
+      theme: s.theme,
+      collapsed: s.collapsed,
+      selected: s.selected,
+      restoreHintDismissed: s.restoreHintDismissed
+    };
+  }
+
+  function changePrefs(patch) {
+    const wasAuto = isAutoHeightMode();
+    state = { ...state, ...patch };
+    render();
+    if (wasAuto && !isAutoHeightMode() && Number.isFinite(state.height)) {
+      const targetH = clamp(Math.round(state.height), 170, maxAutoHeight());
+      if (targetH !== lastReportedHeight) {
+        lastReportedHeight = targetH;
+        TodoBridge.setWindowHeight(targetH).catch(() => {});
+      }
+    }
+    TodoBridge.savePrefs(buildPrefsPayload(state)).catch(() => {
+      setState({ warning: '显示设置保存失败' });
+    });
+  }
+
+  function showNotice(noticeObj, durationMs) {
+    if (noticeTimer) {
+      clearTimeout(noticeTimer);
+      noticeTimer = null;
+    }
+    setState({ notice: noticeObj });
+    if (noticeObj) {
+      const ms = durationMs ?? (noticeObj.undo ? 6500 : 2800);
+      noticeTimer = setTimeout(() => {
+        if (state.notice === noticeObj) {
+          setState({ notice: null });
+        }
+      }, ms);
+    }
+  }
+
+  function computeDefaultAgentSelection(agents, isFirstOnboarding) {
+    if (isFirstOnboarding) {
+      return agents.filter((a) => a.detected).map((a) => a.id);
+    }
+    return agents.filter((a) => a.enabled).map((a) => a.id);
+  }
+
+  function applySnapshot(raw, options = {}) {
+    try {
+      let data = raw;
+      if (typeof data === 'string') data = JSON.parse(data);
+      if (!data || typeof data !== 'object') throw new Error('invalid snapshot');
+
+      const boardObj = data.board && typeof data.board === 'object' ? data.board : data;
+      if (!Array.isArray(boardObj.projects)) throw new Error('missing projects');
+      const normalized = [];
+      for (const item of boardObj.projects) {
+        const clean = normalizeProject(item);
+        if (!clean) throw new Error('invalid project');
+        if (!clean.archived) normalized.push(clean);
+      }
+
+      const prefs = (!state.loaded || options.applyPrefs)
+        ? normalizePrefs(data.prefs ?? data.view)
+        : {};
+      const nextSelectedCandidate = prefs.selected !== undefined ? prefs.selected : state.selected;
+      const selected = nextSelectedCandidate === DONE || normalized.some((p) => p.path === nextSelectedCandidate)
+        ? nextSelectedCandidate
+        : '';
+      const doneFilter = selected === DONE && normalized.some((p) => p.path === state.doneFilter)
+        ? state.doneFilter
+        : '';
+
+      const pinned = typeof data.pinned === 'boolean'
+        ? data.pinned
+        : (typeof prefs.pinned === 'boolean' ? prefs.pinned : state.pinned);
+
+      const hasOnboardedFlag = typeof data.onboarded === 'boolean' ||
+        (data.prefs && typeof data.prefs.onboarded === 'boolean');
+      const onboarded = typeof data.onboarded === 'boolean'
+        ? data.onboarded
+        : (data.prefs && typeof data.prefs.onboarded === 'boolean' ? data.prefs.onboarded : state.onboarded);
+
+      const incomingAgents = data.agents !== undefined ? normalizeAgentsList(data.agents) : state.agents;
+      const capabilities = (data.capabilities && typeof data.capabilities === 'object')
+        ? {
+            always_on_top: data.capabilities.always_on_top !== false,
+            global_position: data.capabilities.global_position !== false
+          }
+        : state.capabilities;
+      const wasLoaded = state.loaded;
+
+      const nextState = {
+        ...state,
+        ...prefs,
+        loaded: true,
+        projects: normalized,
+        selected,
+        doneFilter,
+        pinned,
+        onboarded,
+        agents: incomingAgents,
+        capabilities,
+        pending: options.keepPending ? state.pending : '',
+        issue: ''
+      };
+
+      if (options.clearConfirm) {
+        nextState.confirm = null;
+        nextState.warning = '';
+      }
+
+      // Auto-open onboarding wizard on first launch when onboarded === false
+      if (!wasLoaded && hasOnboardedFlag && onboarded === false) {
+        nextState.agentsModalOpen = true;
+        nextState.agentSelectionDirty = false;
+        nextState.agentSelection = computeDefaultAgentSelection(incomingAgents, true);
+        nextState.showUndetectedAgents = false;
+      }
+
+      state = nextState;
+      render();
+
+      if (!wasLoaded && onboarded === false && data.agents === undefined) {
+        refreshAgentsScan(true);
+      }
+      return true;
+    } catch (_) {
+      setState({
+        pending: '',
+        confirm: null,
+        issue: '暂时无法读取待办，正在重试'
+      });
+      return false;
+    }
+  }
+
+  async function refreshSnapshot(options = {}) {
+    try {
+      const snap = await TodoBridge.getSnapshot();
+      return applySnapshot(snap, options);
+    } catch (_) {
+      setState({ pending: '', confirm: null, issue: '暂时无法读取待办，正在重试' });
+      return false;
+    }
+  }
+
+  async function refreshAgentsScan(isFirstOnboarding = false) {
+    setState({ agentsLoading: true, warning: '' });
+    try {
+      const raw = await TodoBridge.scanAgents();
+      const scanned = normalizeAgentsList(raw);
+      const patch = { agents: scanned, agentsLoading: false };
+      if (!state.agentSelectionDirty) {
+        patch.agentSelection = computeDefaultAgentSelection(scanned, isFirstOnboarding);
+        if (!isFirstOnboarding && scanned.some((a) => !a.detected && a.enabled)) {
+          patch.showUndetectedAgents = true;
+        }
+      }
+      setState(patch);
+    } catch (_) {
+      setState({ agentsLoading: false, warning: '扫描本机客户端失败，请稍后重试' });
+    }
+  }
+
+  function openAgentsModal(incomingPayload) {
+    const firstRun = state.onboarded === false;
+    const initialAgents = incomingPayload ? normalizeAgentsList(incomingPayload) : state.agents;
+    const nextAgents = initialAgents.length ? initialAgents : state.agents;
+    const selection = computeDefaultAgentSelection(nextAgents, firstRun);
+    setState({
+      agentsModalOpen: true,
+      agentSelection: selection,
+      agentSelectionDirty: false,
+      warning: '',
+      showUndetectedAgents: !firstRun && nextAgents.some((a) => !a.detected && a.enabled),
+      agents: nextAgents
+    });
+    refreshAgentsScan(firstRun);
+  }
+
+  async function dismissAgentsModal() {
+    if (state.pending) return;
+    if (state.onboarded === false) {
+      setState({ pending: 'agents', warning: '' });
+      try {
+        const res = await TodoBridge.applyAgents([]);
+        if (res && (res.projects || res.board)) {
+          applySnapshot(res, { clearConfirm: true });
+        }
+        setState({
+          pending: '',
+          onboarded: true,
+          agentsModalOpen: false,
+          warning: ''
+        });
+      } catch (_) {
+        setState({ pending: '', onboarded: true, agentsModalOpen: false });
+      }
+    } else {
+      setState({ agentsModalOpen: false, warning: '' });
+    }
+  }
+
+  async function submitAgentsSelection() {
+    if (state.pending) return;
+    const selectedIds = [...state.agentSelection];
+    setState({ pending: 'agents', warning: '' });
+    try {
+      const res = await TodoBridge.applyAgents(selectedIds);
+      const selectedSet = new Set(selectedIds);
+      const updatedAgents = state.agents.map((a) => ({ ...a, enabled: selectedSet.has(a.id) }));
+      if (res && (res.projects || res.board)) {
+        applySnapshot(res, { clearConfirm: true });
+      }
+      const appliedCount = res && Number.isInteger(res.applied) ? res.applied : selectedIds.length;
+      state = {
+        ...state,
+        pending: '',
+        onboarded: true,
+        agentsModalOpen: false,
+        agents: res && res.agents ? normalizeAgentsList(res.agents) : updatedAgents,
+        warning: ''
+      };
+      showNotice({
+        text: `已接入 ${appliedCount} 个客户端，去项目里说「更新待办」试试！`,
+        wide: true
+      }, 4800);
+    } catch (_) {
+      setState({ pending: '', warning: '接入客户端失败，请检查目录权限后重试' });
+    }
+  }
+
+  async function handleSetTaskDone(task, done) {
+    if (state.pending || !task || !idOK(task.id)) return;
+    if (noticeTimer) {
+      clearTimeout(noticeTimer);
+      noticeTimer = null;
+    }
+    setState({ pending: task.id, notice: null, warning: '' });
+    try {
+      const out = await TodoBridge.setTaskDone(task.id, done);
+      let ok = true;
+      if (out && (typeof out === 'string' || out.projects || out.board)) {
+        ok = applySnapshot(out, { clearConfirm: true });
+      } else {
+        ok = await refreshSnapshot({ clearConfirm: true });
+      }
+      if (ok) {
+        showNotice(done ? { text: '已完成', undo: task } : { text: '已恢复到待办' });
+      }
+    } catch (_) {
+      setState({ pending: '', confirm: null, warning: '更新失败，请刷新后重试' });
+    }
+  }
+
+  async function handlePreviewDelete(project) {
+    if (state.pending || !project || !idOK(project.key)) return;
+    setState({ pending: 'preview', notice: null, warning: '' });
+    try {
+      const raw = await TodoBridge.previewDelete(project.key);
+      const info = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      const rem = countTasks(project, false);
+      const tot = rem + countTasks(project, true);
+      if (!info || info.key !== project.key || info.name !== project.name ||
+          !tokenOK(info.token) || info.remaining !== rem || info.total !== tot) {
+        throw new Error('snapshot mismatch');
+      }
+      setState({ pending: '', confirm: { ...info, path: project.path } });
+    } catch (_) {
+      setState({ pending: '', confirm: null, warning: '未能核对项目，请刷新后重试' });
+    }
+  }
+
+  async function handleConfirmDelete() {
+    const c = state.confirm;
+    if (state.pending || !c || !idOK(c.key) || !tokenOK(c.token)) return;
+    setState({ pending: 'delete' });
+    try {
+      const out = await TodoBridge.confirmDelete(c.key, c.token);
+      const patch = {
+        selected: state.selected === c.path ? '' : state.selected,
+        collapsed: state.collapsed.filter((k) => k !== c.key),
+        closedDone: state.closedDone.filter((k) => k !== c.key)
+      };
+      state = { ...state, ...patch };
+      TodoBridge.savePrefs(buildPrefsPayload(state)).catch(() => {});
+      let ok = true;
+      if (out && (typeof out === 'string' || out.projects || out.board)) {
+        ok = applySnapshot(out, { clearConfirm: true });
+      } else {
+        ok = await refreshSnapshot({ clearConfirm: true });
+      }
+      if (ok) {
+        showNotice({ text: '已删除整组待办' });
+      }
+    } catch (_) {
+      setState({
+        pending: '',
+        confirm: null,
+        warning: '项目可能已变化，删除未完成。请重新核对后再试'
+      });
+    }
+  }
+
+  async function handleTogglePin() {
+    if (state.pending) return;
+    if (state.capabilities && state.capabilities.always_on_top === false) return;
+    const nextPinned = !state.pinned;
+    try {
+      const res = await TodoBridge.setPinned(nextPinned);
+      const resolved = typeof res === 'boolean' ? res : nextPinned;
+      setState({ pinned: resolved, warning: '' });
+    } catch (_) {
+      setState({ folded: false, warning: '置顶失败，请重试' });
+    }
+  }
+
+  function handleWindowDrag(e) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    TodoBridge.startWindowDrag().catch(() => {});
+  }
+
+  function handleGripMouseDown(e) {
+    if (e.button !== 0) return;
+    if (e.detail >= 2) {
+      handleGripDoubleClick(e);
+      return;
+    }
+    e.preventDefault();
+    const noteEl = mount && mount.firstElementChild;
+    const curH = (noteEl && noteEl.getBoundingClientRect().height) || window.innerHeight || 240;
+    const h = Math.max(170, Math.round(curH));
+    state = { ...state, height: h };
+    lastReportedHeight = h;
+    if (noteEl && noteEl.style) {
+      const targetH = tauriInvoke() ? '100vh' : `${h}px`;
+      if (typeof noteEl.style.setProperty === 'function') {
+        noteEl.style.setProperty('height', targetH);
+        noteEl.style.setProperty('max-height', 'none');
+      } else {
+        noteEl.style.height = targetH;
+        noteEl.style.maxHeight = 'none';
+      }
+    }
+    TodoBridge.startHeightResize().catch(() => {});
+  }
+
+  function handleGripDoubleClick(e) {
+    e.preventDefault();
+    state = { ...state, height: null };
+    render();
+    TodoBridge.resetAutoHeight().catch(() => {});
+    TodoBridge.savePrefs(buildPrefsPayload(state)).catch(() => {});
+    syncWindowHeight(true);
+  }
+
+  // --- Theme & Style Helpers ---
+  function buildNoteStyle() {
+    const idx = THEMES[state.theme] ? state.theme : 0;
+    const [, , bg, ink, muted, accent, onAccent, bgSolid] = THEMES[idx];
+    const autoMode = isAutoHeightMode();
+    const maxH = state.folded && !state.confirm && !state.agentsModalOpen ? 52 : maxAutoHeight();
+    const manualH = Number.isFinite(state.height) ? clamp(Math.round(state.height), 170, maxAutoHeight()) : null;
+    const inTauri = Boolean(tauriInvoke());
+    return {
+      '--bg': bg,
+      '--bg-solid': bgSolid,
+      '--ink': ink,
+      '--muted': muted,
+      '--accent': accent,
+      '--on': onAccent,
+      '--wash': idx ? '#17243b10' : '#ffffff15',
+      '--line': idx ? '#17243b22' : '#ffffff25',
+      '--hover': idx ? '#17243b1c' : '#ffffff23',
+      height: autoMode ? 'auto' : (inTauri ? '100vh' : `${manualH}px`),
+      'max-height': autoMode ? `${maxH}px` : 'none'
+    };
+  }
+
+  // --- Views ---
+  function renderConfirmDialog(style) {
+    const c = state.confirm;
+    const cancel = () => { if (!state.pending) setState({ confirm: null }); };
+    const duplicateName = state.projects.some((p) => p.key !== c.key && p.name === c.name);
+    return h('section', {
+      className: 'note dialog',
+      role: 'alertdialog',
+      'aria-modal': 'true',
+      'aria-label': '删除整组待办',
+      style,
+      onKeydown: (e) => { if (e.key === 'Escape') cancel(); }
+    },
+      h('div', { className: 'prompt' },
+        h('strong', null, `删除「${c.name}」的全部待办？`),
+        duplicateName ? h('div', { className: 'confirmPath' }, c.path) : null,
+        h('p', null, `共 ${c.total} 项，其中 ${c.remaining} 项未完成。删除后这些待办将永久移除，无法恢复。`)
+      ),
+      h('div', { className: 'actions' },
+        h('button', {
+          type: 'button',
+          className: 'control cancel-btn',
+          disabled: Boolean(state.pending),
+          onClick: cancel
+        }, '取消'),
+        h('button', {
+          type: 'button',
+          className: 'control danger',
+          disabled: Boolean(state.pending),
+          onClick: handleConfirmDelete
+        }, state.pending ? '删除中…' : '永久删除')
+      )
+    );
+  }
+
+  function renderAgentRow(agent, selectedSet) {
+    const checked = selectedSet.has(agent.id);
+    const toggle = () => {
+      const next = checked
+        ? state.agentSelection.filter((id) => id !== agent.id)
+        : [...state.agentSelection, agent.id];
+      setState({ agentSelection: next, agentSelectionDirty: true });
+    };
+    return h('label', { className: 'agentItem', title: agent.detail || agent.name },
+      h('input', {
+        type: 'checkbox',
+        checked,
+        disabled: Boolean(state.pending),
+        'data-agent-id': agent.id,
+        onChange: toggle
+      }),
+      h('span', { className: 'agentInfo' },
+        h('span', { className: 'agentName' }, agent.name),
+        agent.detail ? h('span', { className: 'agentDetail' }, agent.detail) : null
+      ),
+      h('span', { className: 'agentBadge' + (agent.enabled ? ' on' : '') },
+        agent.enabled ? '已启用' : (agent.detected ? '已检测' : '可选'))
+    );
+  }
+
+  function renderAgentsWizard(style) {
+    const detected = state.agents.filter((a) => a.detected);
+    const undetected = state.agents.filter((a) => !a.detected);
+    const selectedSet = new Set(state.agentSelection);
+    const selectAllDetected = () => {
+      const ids = new Set(state.agentSelection);
+      for (const a of detected) ids.add(a.id);
+      setState({ agentSelection: [...ids], agentSelectionDirty: true });
+    };
+    const clearAll = () => {
+      setState({ agentSelection: [], agentSelectionDirty: true });
+    };
+
+    return h('section', {
+      className: 'note wizard',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': '接入本机 AI 客户端',
+      style,
+      onKeydown: (e) => { if (e.key === 'Escape') dismissAgentsModal(); }
+    },
+      h('div', { className: 'wizardHeader', title: '拖动便签', onMousedown: handleWindowDrag },
+        h('div', { className: 'wizardTitleRow' },
+          h('span', { className: 'mark' }, '⚙'),
+          h('strong', null, '接入本机 AI 客户端')
+        ),
+        h('p', { className: 'wizardSub' }, '勾选要启用 sync-todo 技能的客户端（随时可改）：')
+      ),
+      state.warning ? h('aside', { role: 'alert' }, state.warning) : null,
+      h('div', { className: 'body wizardBody' },
+        state.agentsLoading && !state.agents.length
+          ? h('div', { className: 'empty' }, '正在扫描本机客户端…')
+          : (detected.length > 0
+            ? [
+                h('div', { className: 'agentToolbar' },
+                  h('span', null, `已检测到 ${detected.length} 个客户端`),
+                  h('div', { className: 'agentQuick' },
+                    h('button', {
+                      type: 'button',
+                      className: 'miniBtn',
+                      disabled: Boolean(state.pending),
+                      onClick: selectAllDetected
+                    }, '全选'),
+                    h('button', {
+                      type: 'button',
+                      className: 'miniBtn',
+                      disabled: Boolean(state.pending),
+                      onClick: clearAll
+                    }, '清空')
+                  )
+                ),
+                h('div', { className: 'agentList' },
+                  detected.map((a) => renderAgentRow(a, selectedSet))
+                )
+              ]
+            : h('div', { className: 'agentEmpty' },
+                '暂未检测到常见客户端目录，你仍可先使用桌面便笺，安装客户端后点右上角 ⚙ 一键接入')),
+        undetected.length > 0
+          ? h('div', { className: 'otherSection' },
+              h('button', {
+                type: 'button',
+                className: 'otherToggle',
+                'aria-expanded': String(state.showUndetectedAgents),
+                onClick: () => setState({ showUndetectedAgents: !state.showUndetectedAgents })
+              },
+                h('span', {
+                  className: 'chevron' + (state.showUndetectedAgents ? '' : ' closed'),
+                  'aria-hidden': 'true'
+                }),
+                h('span', null, `未检测到的其他客户端 (${undetected.length})`)
+              ),
+              state.showUndetectedAgents
+                ? h('div', { className: 'agentList otherList' },
+                    undetected.map((a) => renderAgentRow(a, selectedSet)))
+                : null
+            )
+          : null
+      ),
+      h('div', { className: 'wizardFooter' },
+        h('button', {
+          type: 'button',
+          className: 'control',
+          disabled: Boolean(state.pending),
+          onClick: dismissAgentsModal
+        }, '稍后再说'),
+        h('button', {
+          type: 'button',
+          className: 'control primary',
+          disabled: Boolean(state.pending),
+          onClick: submitAgentsSelection
+        }, state.pending === 'agents' ? '接入中…' : `接入所选 (${state.agentSelection.length})`)
+      )
+    );
+  }
+
+  function renderMainBoard(style) {
+    const { projects, selected, folded, pending, warning, issue, collapsed, theme, notice, pinned } = state;
+    const themeIdx = THEMES[theme] ? theme : 0;
+    const [, , , ink] = THEMES[themeIdx];
+    const completed = selected === DONE;
+    const filter = completed ? state.doneFilter : selected;
+    const visible = projects.filter((p) =>
+      filter ? p.path === filter && (!completed || countTasks(p, true)) : countTasks(p, completed)
+    );
+    const total = visible.reduce((n, p) => n + countTasks(p, completed), 0);
+    const doneTotal = projects.reduce((n, p) => n + countTasks(p, true), 0);
+    const headTitle = completed
+      ? '已完成'
+      : (folded && selected && visible[0] ? visible[0].name : '项目待办');
+
+    const isWideNotice = Boolean(notice && (notice.wide || (!notice.undo && String(notice.text).length > 14)));
+    const canPin = !state.capabilities || state.capabilities.always_on_top !== false;
+
+    return h('section', { className: 'note' + (folded ? ' folded' : ''), style },
+      h('div', { className: 'bar' },
+        h('div', { className: 'head', title: '拖动便签', onMousedown: handleWindowDrag },
+          h('span', { className: 'mark' }, '✓'),
+          h('strong', null, headTitle),
+          h('span', { className: 'count' }, String(total))
+        ),
+        h('button', {
+          type: 'button',
+          className: 'control icon-btn',
+          title: '管理接入的 Agent',
+          'aria-label': '管理接入的 Agent',
+          disabled: Boolean(pending),
+          onClick: () => openAgentsModal()
+        }, '⚙'),
+        h('button', {
+          type: 'button',
+          className: 'control icon-btn fold-btn',
+          title: folded ? '展开' : '收起',
+          'aria-label': folded ? '展开' : '收起',
+          'aria-expanded': String(!folded),
+          onClick: () => changePrefs({ folded: !folded })
+        }, createFoldIcon(Boolean(folded))),
+        h('button', {
+          type: 'button',
+          className: 'control icon-btn pin-btn',
+          disabled: Boolean(pending) || !canPin,
+          'aria-label': (pinned && canPin) ? '取消置顶' : '置顶',
+          'aria-pressed': String(Boolean(pinned && canPin)),
+          title: !canPin
+            ? '当前 Wayland 会话由系统窗口菜单控制置顶'
+            : (pinned ? '取消置顶（回到桌面）' : '置顶（显示在普通窗口上方）'),
+          onClick: handleTogglePin
+        }, createPinIcon(Boolean(pinned && canPin)))
+      ),
+      !folded
+        ? h('nav', { className: 'views' },
+            h('button', {
+              type: 'button',
+              'aria-pressed': String(!selected),
+              onClick: () => changePrefs({ selected: '' })
+            }, '全部未完成'),
+            h('button', {
+              type: 'button',
+              'aria-pressed': String(completed),
+              onClick: () => changePrefs({ selected: DONE, closedDone: [], doneFilter: '' })
+            }, `已完成 ${doneTotal}`)
+          )
+        : null,
+      !folded && (issue || warning)
+        ? h('aside', { role: 'alert' }, issue || warning)
+        : null,
+      !folded
+        ? h('div', { className: 'body', 'data-body-key': `${selected}|${filter}` },
+            completed && !state.restoreHintDismissed
+              ? h('div', { className: 'restoreHint' },
+                  h('span', null, '点「恢复」或取消勾选，即可移回待办。'),
+                  h('button', {
+                    type: 'button',
+                    'aria-label': '不再显示恢复提示',
+                    title: '不再显示此提示',
+                    onClick: () => changePrefs({ restoreHintDismissed: true })
+                  }, '×')
+                )
+              : null,
+            h('nav', { className: 'projectPills' },
+              completed
+                ? h('button', {
+                    type: 'button',
+                    'aria-pressed': String(!filter),
+                    onClick: () => setState({ doneFilter: '', closedDone: [] })
+                  }, '全部项目')
+                : null,
+              projects.map((p) => h('button', {
+                type: 'button',
+                title: p.path,
+                'aria-pressed': String(filter === p.path),
+                onClick: () => completed
+                  ? setState({ doneFilter: p.path, closedDone: [] })
+                  : changePrefs({
+                      selected: p.path,
+                      collapsed: collapsed.filter((k) => k !== projectKey(p))
+                    })
+              }, p.name))
+            ),
+            !visible.length && !issue
+              ? h('div', { className: 'empty' },
+                  completed ? (filter ? '该项目暂无已完成任务' : '暂无已完成任务') : '暂无未完成任务')
+              : null,
+            visible.map((p) => {
+              const key = projectKey(p);
+              const hiddenList = completed ? state.closedDone : collapsed;
+              const closed = hiddenList.includes(key);
+              const toggleProject = () => {
+                const next = closed ? hiddenList.filter((k) => k !== key) : [...hiddenList, key];
+                if (completed) setState({ closedDone: next });
+                else changePrefs({ collapsed: next });
+              };
+              const remainingCount = countTasks(p, completed);
+              return h('article', { 'data-project-path': p.path },
+                h('div', { className: 'projectRow' },
+                  h('button', {
+                    type: 'button',
+                    className: 'project',
+                    'aria-expanded': String(!closed),
+                    onClick: toggleProject
+                  },
+                    h('span', { className: 'chevron' + (closed ? ' closed' : ''), 'aria-hidden': 'true' }),
+                    h('strong', { title: p.path }, p.name),
+                    h('span', { className: 'remain' }, `${remainingCount} 项${completed ? '已完成' : '待办'}`)
+                  ),
+                  !completed && idOK(p.key)
+                    ? h('button', {
+                        type: 'button',
+                        className: 'trash',
+                        title: '删除整组待办',
+                        'aria-label': `删除「${p.name}」的整组待办`,
+                        disabled: Boolean(pending),
+                        onClick: () => handlePreviewDelete(p)
+                      }, createTrashIcon())
+                    : null
+                ),
+                !closed && !completed && !countTasks(p, false)
+                  ? h('div', { className: 'empty' }, '当前项目已全部完成')
+                  : null,
+                !closed
+                  ? stagesOf(p).map(([stageName, stageObj]) => {
+                      const tasks = stageObj.tasks.filter((t) => t.done === completed);
+                      if (!tasks.length) return null;
+                      const isCurrent = stageName === p.current_stage;
+                      return h('div', { className: 'stage' },
+                        h('div', { className: isCurrent ? 'active' : 'sub' },
+                          stageName,
+                          isCurrent ? h('span', { className: 'dot', title: '当前阶段' }) : null
+                        ),
+                        tasks.map((t) => {
+                          const tagColors = TAGS[t.direction] || [ink, ink];
+                          const tagColor = tagColors[themeIdx ? 1 : 0];
+                          return h('div', { className: 'taskRow' },
+                            h('label', { className: t.done ? 'done' : '' },
+                              h('input', {
+                                type: 'checkbox',
+                                checked: t.done,
+                                disabled: Boolean(pending),
+                                'data-task-id': t.id,
+                                onChange: () => handleSetTaskDone(t, !t.done)
+                              }),
+                              h('span', { className: 'title' }, t.title),
+                              h('span', { className: 'tag', style: { color: tagColor } }, t.direction)
+                            ),
+                            completed
+                              ? h('button', {
+                                  type: 'button',
+                                  className: 'recover',
+                                  disabled: Boolean(pending),
+                                  'aria-label': `恢复 ${t.title}`,
+                                  onClick: () => handleSetTaskDone(t, false)
+                                }, '恢复')
+                              : null
+                          );
+                        })
+                      );
+                    })
+                  : null,
+                !closed
+                  ? h('footer', null, `由 ${p.last_agent} 更新于 ${p.updated_at}`)
+                  : null
+              );
+            })
+          )
+        : null,
+      !folded
+        ? h('div', { className: 'bottom' },
+            notice && isWideNotice
+              ? h('div', { className: 'noticeWide', role: 'status' }, notice.text)
+              : null,
+            h('div', { className: 'bottomRow' },
+              notice && !isWideNotice
+                ? h('div', { className: 'notice', role: 'status' },
+                    notice.text,
+                    notice.undo
+                      ? h('button', {
+                          type: 'button',
+                          className: 'recover',
+                          title: notice.undo.title,
+                          disabled: Boolean(pending),
+                          onClick: () => handleSetTaskDone(notice.undo, false)
+                        }, '撤销')
+                      : null
+                  )
+                : null,
+              h('div', { className: 'palette', role: 'group', 'aria-label': '便签主题' },
+                THEMES.map(([name, swatchColor], idx) => h('button', {
+                  type: 'button',
+                  className: 'swatch',
+                  title: name,
+                  'aria-label': name,
+                  'aria-pressed': String(themeIdx === idx),
+                  style: { background: swatchColor },
+                  onClick: () => changePrefs({ theme: idx })
+                }))
+              )
+            ),
+            h('div', {
+              className: 'grip',
+              role: 'separator',
+              'aria-orientation': 'horizontal',
+              'aria-label': '调整高度',
+              title: '上下拖动调整高度，双击恢复自动高度',
+              onMousedown: handleGripMouseDown,
+              onDblclick: handleGripDoubleClick
+            }, h('span', null))
+          )
+        : null
+    );
+  }
+
+  function render() {
+    if (!mount) return;
+    updateEnvClasses();
+    const oldBody = mount.querySelector ? mount.querySelector('.body') : null;
+    const nextBodyKey = state.agentsModalOpen
+      ? '@agents'
+      : `${state.selected}|${state.selected === DONE ? state.doneFilter : state.selected}`;
+    const savedScroll = (oldBody && prevBodyKey === nextBodyKey) ? (oldBody.scrollTop || 0) : 0;
+    prevBodyKey = nextBodyKey;
+
+    const style = buildNoteStyle();
+    let tree;
+    if (state.confirm) {
+      tree = renderConfirmDialog(style);
+    } else if (state.agentsModalOpen) {
+      tree = renderAgentsWizard(style);
+    } else {
+      tree = renderMainBoard(style);
+    }
+
+    if (typeof mount.replaceChildren === 'function') {
+      mount.replaceChildren(tree);
+    } else {
+      while (mount.firstChild) mount.removeChild(mount.firstChild);
+      mount.appendChild(tree);
+    }
+
+    const newBody = mount.querySelector ? mount.querySelector('.body') : null;
+    if (newBody && savedScroll > 0) newBody.scrollTop = savedScroll;
+
+    if (state.confirm && !wasConfirm) {
+      const cancelBtn = mount.querySelector ? mount.querySelector('.cancel-btn') : null;
+      if (cancelBtn && typeof cancelBtn.focus === 'function') cancelBtn.focus();
+    }
+    wasConfirm = Boolean(state.confirm);
+
+    if (typeof ResizeObserver === 'function') {
+      if (!resizeObserver) {
+        resizeObserver = new ResizeObserver(() => syncWindowHeight(false));
+      }
+      resizeObserver.disconnect();
+      resizeObserver.observe(tree);
+    }
+    syncWindowHeight(false);
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || state.pending) return;
+    if (state.confirm) {
+      setState({ confirm: null });
+    } else if (state.agentsModalOpen && state.onboarded !== false) {
+      dismissAgentsModal();
+    }
+  });
+
+  let resizeSaveTimer = null;
+  window.addEventListener('resize', () => {
+    if (!isAutoHeightMode() && Number.isFinite(window.innerHeight) && window.innerHeight >= 170) {
+      const h = Math.round(window.innerHeight);
+      state.height = h;
+      lastReportedHeight = clamp(h, 170, maxAutoHeight());
+      if (resizeSaveTimer) clearTimeout(resizeSaveTimer);
+      resizeSaveTimer = setTimeout(() => {
+        TodoBridge.savePrefs(buildPrefsPayload(state)).catch(() => {});
+      }, 200);
+    } else {
+      syncWindowHeight(false);
+    }
+  });
+
+  async function init() {
+    render();
+    TodoBridge.listen('board-updated', (e) => {
+      if (state.pending) return;
+      const payload = e && e.payload;
+      if (payload && (typeof payload === 'string' || payload.projects || payload.board)) {
+        applySnapshot(payload);
+      } else {
+        refreshSnapshot();
+      }
+    });
+    TodoBridge.listen('open-agents-modal', (e) => {
+      openAgentsModal(e && e.payload);
+    });
+    await refreshSnapshot({ applyPrefs: true });
+  }
+
+  window.TodoApp = {
+    DONE,
+    THEMES,
+    TAGS,
+    escapeHtml,
+    getState: () => state,
+    setState,
+    applySnapshot,
+    refreshSnapshot,
+    openAgentsModal,
+    dismissAgentsModal,
+    submitAgentsSelection,
+    handleSetTaskDone,
+    handlePreviewDelete,
+    handleConfirmDelete,
+    syncWindowHeight,
+    reset() {
+      if (noticeTimer) clearTimeout(noticeTimer);
+      noticeTimer = null;
+      lastReportedHeight = null;
+      state = initialState();
+      return refreshSnapshot({ applyPrefs: true });
+    }
+  };
+
+  init();
+})();
+</script>
+</body>
+</html>

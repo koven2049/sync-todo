@@ -1,0 +1,198 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run Rust unit and integration tests
+        run: cargo test --no-default-features
+
+      - name: Run UI smoke test
+        run: node tests/ui_smoke_test.mjs
+
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            platform: macos-arm64
+            archive_ext: tar.gz
+            bundle_targets: dmg,app
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            platform: macos-x86_64
+            archive_ext: tar.gz
+            bundle_targets: dmg,app
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            platform: linux-x86_64
+            archive_ext: tar.gz
+            bundle_targets: deb
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            platform: linux-arm64
+            archive_ext: tar.gz
+            bundle_targets: deb
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            platform: windows-x86_64
+            archive_ext: zip
+            bundle_targets: nsis
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.platform }}-${{ matrix.target }}
+
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - name: Cache tauri-cli
+        id: cache-tauri-cli
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/cargo-tauri*
+          key: tauri-cli-v2-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Install tauri-cli
+        if: steps.cache-tauri-cli.outputs.cache-hit != 'true'
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Build todo CLI binary
+        run: cargo build --release --target ${{ matrix.target }} --bin todo
+
+      - name: Build agent-todo GUI binary
+        run: cargo build --release --target ${{ matrix.target }} --bin agent-todo
+
+      - name: Stage externalBin todo CLI and config (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p binaries
+          cp "target/${{ matrix.target }}/release/todo" "binaries/todo-${{ matrix.target }}"
+          chmod +x "binaries/todo-${{ matrix.target }}"
+          printf '%s\n' '{"bundle":{"externalBin":["binaries/todo"]}}' > tauri.externalbin.json
+
+      - name: Stage externalBin todo CLI and config (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path binaries | Out-Null
+          Copy-Item "target\${{ matrix.target }}\release\todo.exe" "binaries\todo-${{ matrix.target }}.exe" -Force
+          $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+          [System.IO.File]::WriteAllText((Join-Path $PWD "tauri.externalbin.json"), '{"bundle":{"externalBin":["binaries/todo"]}}', $utf8NoBom)
+
+      - name: Build Tauri installer bundle
+        run: cargo tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundle_targets }} --config tauri.externalbin.json
+
+      - name: Cleanup temporary externalBin files (Unix)
+        if: always() && runner.os != 'Windows'
+        shell: bash
+        run: rm -rf tauri.externalbin.json binaries
+
+      - name: Cleanup temporary externalBin files (Windows)
+        if: always() && runner.os == 'Windows'
+        shell: pwsh
+        run: Remove-Item -Path tauri.externalbin.json, binaries -Recurse -Force -ErrorAction SilentlyContinue
+
+      - name: Package release archive and bundles (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/pkg/bin dist/pkg/ui dist/pkg/skill/sync-todo
+          cp "target/${{ matrix.target }}/release/todo" dist/pkg/bin/todo
+          cp "target/${{ matrix.target }}/release/agent-todo" dist/pkg/bin/agent-todo
+          chmod +x dist/pkg/bin/todo dist/pkg/bin/agent-todo
+          cp ui/index.html dist/pkg/ui/index.html
+          cp skill/sync-todo/SKILL.md dist/pkg/skill/sync-todo/SKILL.md
+          COPYFILE_DISABLE=1 tar -C dist/pkg -czf "dist/sync-todo-${{ matrix.platform }}.tar.gz" bin ui skill
+
+          shopt -s nullglob
+          for f in "target/${{ matrix.target }}/release/bundle/dmg/"*.dmg "target/${{ matrix.target }}/release/bundle/deb/"*.deb; do
+            cp "$f" dist/
+          done
+          rm -rf dist/pkg
+
+      - name: Package release archive and bundles (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path dist\pkg\bin, dist\pkg\ui, dist\pkg\skill\sync-todo | Out-Null
+          Copy-Item "target\${{ matrix.target }}\release\todo.exe" dist\pkg\bin\todo.exe
+          Copy-Item "target\${{ matrix.target }}\release\agent-todo.exe" dist\pkg\bin\agent-todo.exe
+          Copy-Item ui\index.html dist\pkg\ui\index.html
+          Copy-Item skill\sync-todo\SKILL.md dist\pkg\skill\sync-todo\SKILL.md
+          Compress-Archive -Path dist\pkg\* -DestinationPath "dist\sync-todo-${{ matrix.platform }}.zip" -Force
+
+          Get-ChildItem "target\${{ matrix.target }}\release\bundle\nsis\*.exe" -ErrorAction SilentlyContinue | ForEach-Object {
+            Copy-Item $_.FullName dist\
+          }
+          Remove-Item -Recurse -Force dist\pkg
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: artifacts
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true

@@ -1,0 +1,30 @@
+# Rust & Tauri build artifacts
+/target/
+/gen/schemas/
+/dist/
+/binaries/
+
+# Packaged installers & release archives
+*.dmg
+*.deb
+*.AppImage
+*.msi
+*.exe
+*.tar.gz
+*.zip
+
+# OS metadata
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+
+# Editor & tool caches
+.ruff_cache/
+__pycache__/
+node_modules/
+*.log
+*.swp
+*~
+.env
+.env.*

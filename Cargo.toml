@@ -1,0 +1,61 @@
+[package]
+name = "agent-todo"
+version = "2.0.0"
+description = "Lightweight cross-platform AI agent sticky note and shared todo board"
+edition = "2021"
+default-run = "agent-todo"
+
+[lib]
+name = "agent_todo"
+path = "src/lib.rs"
+
+[[bin]]
+name = "todo"
+path = "src/bin/todo.rs"
+
+[[bin]]
+name = "agent-todo"
+path = "src/main.rs"
+required-features = ["gui"]
+
+[features]
+default = ["gui"]
+gui = ["dep:tauri", "dep:tauri-build", "dep:tauri-plugin-autostart", "dep:notify"]
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+clap = { version = "4.5", features = ["derive"] }
+fs2 = "0.4"
+indexmap = { version = "2.2", features = ["serde"] }
+percent-encoding = "2.3"
+regex = "1.10"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+tempfile = "3.10"
+
+# Optional GUI dependencies
+notify = { version = "6.1", optional = true }
+tauri = { version = "2", features = ["tray-icon", "macos-private-api", "image-png"], optional = true }
+tauri-plugin-autostart = { version = "2", optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.5"
+objc2-app-kit = { version = "0.2", features = ["NSApplication", "NSPanel", "NSView", "NSWindow", "NSRunningApplication"] }
+objc2-foundation = { version = "0.2", features = ["NSString"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+tauri-build = { version = "2", features = [], optional = true }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

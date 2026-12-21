@@ -1,0 +1,373 @@
+name: Verify
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04, macos-latest]
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: verify-${{ matrix.os }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xvfb imagemagick fonts-noto-cjk dbus-x11 openbox
+
+      - name: Run Rust unit and integration tests
+        run: cargo test --no-default-features
+
+      - name: Run UI smoke test
+        run: node tests/ui_smoke_test.mjs
+
+      - name: Build release binaries
+        run: |
+          cargo build --release --bin todo
+          cargo build --release --bin agent-todo
+
+      - name: Package local test archive (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          OS="$(uname -s)"
+          ARCH="$(uname -m)"
+          case "$OS" in
+            Darwin)
+              case "$ARCH" in
+                arm64|aarch64) PLATFORM="macos-arm64" ;;
+                x86_64|amd64)  PLATFORM="macos-x86_64" ;;
+                *) echo "Unsupported macOS arch: $ARCH" >&2; exit 1 ;;
+              esac
+              ;;
+            Linux)
+              case "$ARCH" in
+                x86_64|amd64)  PLATFORM="linux-x86_64" ;;
+                aarch64|arm64) PLATFORM="linux-arm64" ;;
+                *) echo "Unsupported Linux arch: $ARCH" >&2; exit 1 ;;
+              esac
+              ;;
+            *) echo "Unsupported OS: $OS" >&2; exit 1 ;;
+          esac
+
+          rm -rf dist
+          mkdir -p dist/pkg/bin dist/pkg/ui dist/pkg/skill/sync-todo
+          cp target/release/todo dist/pkg/bin/todo
+          cp target/release/agent-todo dist/pkg/bin/agent-todo
+          chmod +x dist/pkg/bin/todo dist/pkg/bin/agent-todo
+          cp ui/index.html dist/pkg/ui/index.html
+          cp skill/sync-todo/SKILL.md dist/pkg/skill/sync-todo/SKILL.md
+          COPYFILE_DISABLE=1 tar -C dist/pkg -czf "dist/sync-todo-${PLATFORM}.tar.gz" bin ui skill
+          rm -rf dist/pkg
+
+      - name: Package local test archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (Test-Path dist) { Remove-Item -Recurse -Force dist }
+          New-Item -ItemType Directory -Force -Path dist\pkg\bin, dist\pkg\ui, dist\pkg\skill\sync-todo | Out-Null
+          Copy-Item target\release\todo.exe dist\pkg\bin\todo.exe
+          Copy-Item target\release\agent-todo.exe dist\pkg\bin\agent-todo.exe
+          Copy-Item ui\index.html dist\pkg\ui\index.html
+          Copy-Item skill\sync-todo\SKILL.md dist\pkg\skill\sync-todo\SKILL.md
+          Compress-Archive -Path dist\pkg\* -DestinationPath "dist\sync-todo-windows-x86_64.zip" -Force
+          Remove-Item -Recurse -Force dist\pkg
+
+      - name: Verify install, UTF-8 Chinese data, upgrade, and safety boundaries (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          TEST_HOME="$RUNNER_TEMP/verify-home"
+          CUSTOM_ROOT="$RUNNER_TEMP/custom-agent-todos"
+          WORK_DIR="$RUNNER_TEMP/verify-project"
+          rm -rf "$TEST_HOME" "$CUSTOM_ROOT" "$WORK_DIR"
+          mkdir -p "$TEST_HOME/.codex" "$TEST_HOME/.gemini/config/projects" "$WORK_DIR"
+
+          run_installer() {
+            if [ "$(uname -s)" = "Linux" ]; then
+              xvfb-run -a env HOME="$TEST_HOME" AGENT_TODOS_HOME="$CUSTOM_ROOT" NO_LAUNCH=1 sh scripts/install.sh --from-dir "$PWD/dist" --yes
+            else
+              env HOME="$TEST_HOME" AGENT_TODOS_HOME="$CUSTOM_ROOT" NO_LAUNCH=1 sh scripts/install.sh --from-dir "$PWD/dist" --yes
+            fi
+          }
+
+          run_installer
+
+          test -x "$CUSTOM_ROOT/bin/todo"
+          test -x "$CUSTOM_ROOT/bin/agent-todo"
+          test -f "$CUSTOM_ROOT/config.json"
+          test -f "$TEST_HOME/.codex/skills/sync-todo/SKILL.md"
+          test -f "$TEST_HOME/.gemini/config/skills/sync-todo/SKILL.md"
+
+          if [ "$(uname -s)" = "Linux" ]; then
+            grep -Fq "Exec=env AGENT_TODOS_HOME=\"$CUSTOM_ROOT\" \"$CUSTOM_ROOT/bin/agent-todo\"" "$TEST_HOME/.config/autostart/agent-todo.desktop"
+          else
+            grep -Fq "<key>AGENT_TODOS_HOME</key>" "$TEST_HOME/Library/LaunchAgents/local.agent-todos.app.plist"
+            grep -Fq "<string>$CUSTOM_ROOT</string>" "$TEST_HOME/Library/LaunchAgents/local.agent-todos.app.plist"
+          fi
+
+          # Write Chinese tasks and verify UTF-8 preservation
+          (
+            cd "$WORK_DIR"
+            printf '{"tasks":[{"title":"验证跨平台中文写入","direction":"二阶段"}]}\n' \
+              | HOME="$TEST_HOME" AGENT_TODOS_HOME="$CUSTOM_ROOT" "$CUSTOM_ROOT/bin/todo" upsert --agent Codex
+            SHOW_OUT="$(HOME="$TEST_HOME" AGENT_TODOS_HOME="$CUSTOM_ROOT" "$CUSTOM_ROOT/bin/todo" show)"
+            printf '%s\n' "$SHOW_OUT" | grep -Fq "验证跨平台中文写入"
+            printf '%s\n' "$SHOW_OUT" | grep -Fq "二阶段"
+          )
+          grep -Fq "验证跨平台中文写入" "$CUSTOM_ROOT/data/board.md"
+          grep -Fq "二阶段" "$CUSTOM_ROOT/data/board.md"
+
+          # Verify user-owned skill directory (SKILL.md + sync_helper.py + my-notes.md) is never deleted
+          USER_SKILL_DIR="$TEST_HOME/.cursor/skills/sync-todo"
+          mkdir -p "$USER_SKILL_DIR"
+          printf '# user skill\n' > "$USER_SKILL_DIR/SKILL.md"
+          printf '# helper\n' > "$USER_SKILL_DIR/sync_helper.py"
+          printf 'my personal notes\n' > "$USER_SKILL_DIR/my-notes.md"
+
+          HOME="$TEST_HOME" AGENT_TODOS_HOME="$CUSTOM_ROOT" "$CUSTOM_ROOT/bin/todo" agents --none
+          test -f "$USER_SKILL_DIR/SKILL.md"
+          test -f "$USER_SKILL_DIR/sync_helper.py"
+          grep -Fq "my personal notes" "$USER_SKILL_DIR/my-notes.md"
+
+          HOME="$TEST_HOME" AGENT_TODOS_HOME="$CUSTOM_ROOT" "$CUSTOM_ROOT/bin/todo" agents --enable codex
+
+          # Re-run installer (upgrade) and verify tasks remain intact
+          run_installer
+          (
+            cd "$WORK_DIR"
+            SHOW_AFTER="$(HOME="$TEST_HOME" AGENT_TODOS_HOME="$CUSTOM_ROOT" "$CUSTOM_ROOT/bin/todo" show)"
+            printf '%s\n' "$SHOW_AFTER" | grep -Fq "验证跨平台中文写入"
+            printf '%s\n' "$SHOW_AFTER" | grep -Fq "二阶段"
+          )
+          grep -Fq "验证跨平台中文写入" "$CUSTOM_ROOT/data/board.md"
+
+          # Ubuntu real GUI launch & screenshot before purge
+          if [ "$(uname -s)" = "Linux" ]; then
+            export TEST_HOME CUSTOM_ROOT
+            xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- bash -c '
+              set -euo pipefail
+              openbox >/dev/null 2>&1 &
+              WM_PID=$!
+              WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 \
+                HOME="$TEST_HOME" AGENT_TODOS_HOME="$CUSTOM_ROOT" "$CUSTOM_ROOT/bin/agent-todo" >"$CUSTOM_ROOT/state/xvfb-gui.log" 2>&1 &
+              GUI_PID=$!
+              trap "kill $GUI_PID $WM_PID 2>/dev/null || true; wait $GUI_PID 2>/dev/null || true" EXIT
+              sleep 3
+              kill -0 "$GUI_PID"
+              import -window root screenshot-ubuntu.png
+            '
+            test -s screenshot-ubuntu.png
+          fi
+
+          # Verify uninstall --purge-data --yes preserves unrelated files in custom AGENT_TODOS_HOME
+          printf 'keep unrelated note\n' > "$CUSTOM_ROOT/unrelated-note.md"
+          HOME="$TEST_HOME" AGENT_TODOS_HOME="$CUSTOM_ROOT" "$CUSTOM_ROOT/bin/todo" uninstall --purge-data --yes
+          grep -Fq "keep unrelated note" "$CUSTOM_ROOT/unrelated-note.md"
+          test -f "$USER_SKILL_DIR/my-notes.md"
+
+      - name: Verify headless Ubuntu installation
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          HEADLESS_HOME="$RUNNER_TEMP/verify-headless-home"
+          HEADLESS_ROOT="$RUNNER_TEMP/verify-headless-root"
+          rm -rf "$HEADLESS_HOME" "$HEADLESS_ROOT"
+          mkdir -p "$HEADLESS_HOME/.codex"
+
+          env -u DISPLAY -u WAYLAND_DISPLAY HOME="$HEADLESS_HOME" AGENT_TODOS_HOME="$HEADLESS_ROOT" \
+            sh scripts/install.sh --from-dir "$PWD/dist" --yes
+
+          test -x "$HEADLESS_ROOT/bin/todo"
+          test -f "$HEADLESS_HOME/.codex/skills/sync-todo/SKILL.md"
+          if command -v systemctl >/dev/null 2>&1 && systemctl --user --version >/dev/null 2>&1; then
+            SERVICE_FILE="$HEADLESS_HOME/.config/systemd/user/agent-todo-sync.service"
+            test -f "$SERVICE_FILE"
+            grep -Fq "Environment=AGENT_TODOS_HOME=$HEADLESS_ROOT" "$SERVICE_FILE"
+            grep -Fq "sync-daemon" "$SERVICE_FILE"
+          fi
+
+      - name: Verify install, UTF-8 Chinese data, upgrade, GUI screenshot, and safety boundaries (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+          [Console]::InputEncoding = $utf8NoBom
+          [Console]::OutputEncoding = $utf8NoBom
+          $OutputEncoding = $utf8NoBom
+
+          $TestHome = Join-Path $env:RUNNER_TEMP "verify-home"
+          $CustomRoot = Join-Path $env:RUNNER_TEMP "custom-agent-todos"
+          $WorkDir = Join-Path $env:RUNNER_TEMP "verify-project"
+          foreach ($d in @($TestHome, $CustomRoot, $WorkDir)) {
+              if (Test-Path $d) { Remove-Item -Recurse -Force $d }
+          }
+          New-Item -ItemType Directory -Force -Path (Join-Path $TestHome ".codex"), $WorkDir | Out-Null
+
+          $env:HOME = $TestHome
+          $env:USERPROFILE = $TestHome
+          $env:AGENT_TODOS_HOME = $CustomRoot
+
+          $guiProc = $null
+          try {
+              $env:NO_LAUNCH = "1"
+              & .\scripts\install.ps1 -FromDir "$PWD\dist" -Yes
+
+              $persistedRoot = [Environment]::GetEnvironmentVariable("AGENT_TODOS_HOME", "User")
+              if ($persistedRoot -ne $CustomRoot) {
+                  throw "Expected persisted User AGENT_TODOS_HOME='$CustomRoot', got '$persistedRoot'"
+              }
+
+              $TodoExe = Join-Path $CustomRoot "bin\todo.exe"
+              $AgentTodoExe = Join-Path $CustomRoot "bin\agent-todo.exe"
+              if (-not (Test-Path $TodoExe)) { throw "Missing $TodoExe" }
+              if (-not (Test-Path $AgentTodoExe)) { throw "Missing $AgentTodoExe" }
+              if (-not (Test-Path (Join-Path $CustomRoot "config.json"))) { throw "Missing config.json" }
+              if (-not (Test-Path (Join-Path $TestHome ".codex\skills\sync-todo\SKILL.md"))) { throw "Missing mounted Codex skill" }
+
+              # Write Chinese tasks and verify UTF-8 preservation
+              Push-Location $WorkDir
+              try {
+                  '{"tasks":[{"title":"验证跨平台中文写入","direction":"二阶段"}]}' | & $TodoExe upsert --agent Codex
+                  if ($LASTEXITCODE -ne 0) { throw "todo upsert failed" }
+                  $showOut = (& $TodoExe show) -join "`n"
+                  if ($LASTEXITCODE -ne 0) { throw "todo show failed" }
+                  if (-not $showOut.Contains("验证跨平台中文写入") -or -not $showOut.Contains("二阶段")) {
+                      throw "todo show missing expected Chinese tasks: $showOut"
+                  }
+              } finally {
+                  Pop-Location
+              }
+
+              $boardMd = [System.IO.File]::ReadAllText((Join-Path $CustomRoot "data\board.md"), $utf8NoBom)
+              if (-not $boardMd.Contains("验证跨平台中文写入") -or -not $boardMd.Contains("二阶段")) {
+                  throw "board.md missing expected Chinese tasks"
+              }
+
+              # Verify user-owned skill directory (SKILL.md + sync_helper.py + my-notes.md) is never deleted
+              $UserSkillDir = Join-Path $TestHome ".cursor\skills\sync-todo"
+              New-Item -ItemType Directory -Force -Path $UserSkillDir | Out-Null
+              [System.IO.File]::WriteAllText((Join-Path $UserSkillDir "SKILL.md"), "# user skill`n", $utf8NoBom)
+              [System.IO.File]::WriteAllText((Join-Path $UserSkillDir "sync_helper.py"), "# helper`n", $utf8NoBom)
+              [System.IO.File]::WriteAllText((Join-Path $UserSkillDir "my-notes.md"), "my personal notes`n", $utf8NoBom)
+
+              & $TodoExe agents --none
+              if ($LASTEXITCODE -ne 0) { throw "todo agents --none failed" }
+              foreach ($f in @("SKILL.md", "sync_helper.py", "my-notes.md")) {
+                  if (-not (Test-Path (Join-Path $UserSkillDir $f))) {
+                      throw "User-owned skill file was deleted: $f"
+                  }
+              }
+
+              & $TodoExe agents --enable codex
+              if ($LASTEXITCODE -ne 0) { throw "todo agents --enable codex failed" }
+
+              # Launch GUI, verify alive after 3s, capture screenshot
+              $guiProc = Start-Process -FilePath $AgentTodoExe -WorkingDirectory $CustomRoot -PassThru
+              Start-Sleep -Seconds 3
+              $alive = Get-Process -Id $guiProc.Id -ErrorAction SilentlyContinue
+              if (-not $alive) {
+                  throw "agent-todo.exe exited within 3 seconds"
+              }
+
+              Add-Type -AssemblyName System.Windows.Forms
+              Add-Type -AssemblyName System.Drawing
+              $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+              $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+              $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+              $bitmap.Save((Join-Path $PWD "screenshot-windows.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+              $graphics.Dispose()
+              $bitmap.Dispose()
+              if (-not (Test-Path "screenshot-windows.png")) { throw "Missing screenshot-windows.png" }
+
+              # Upgrade while agent-todo.exe is running (verifies graceful stop before Copy-Item)
+              $env:NO_LAUNCH = "1"
+              & .\scripts\install.ps1 -FromDir "$PWD\dist" -Yes
+
+              Push-Location $WorkDir
+              try {
+                  $showAfter = (& $TodoExe show) -join "`n"
+                  if (-not $showAfter.Contains("验证跨平台中文写入") -or -not $showAfter.Contains("二阶段")) {
+                      throw "Chinese tasks lost after upgrade"
+                  }
+              } finally {
+                  Pop-Location
+              }
+
+              # Ensure any agent-todo process from CustomRoot is stopped before purge
+              $binPrefix = [System.IO.Path]::GetFullPath((Join-Path $CustomRoot "bin")).TrimEnd('\', '/') + '\'
+              Get-Process -Name "agent-todo" -ErrorAction SilentlyContinue | Where-Object {
+                  try {
+                      $_.Path -and [System.IO.Path]::GetFullPath($_.Path).StartsWith($binPrefix, [System.StringComparison]::OrdinalIgnoreCase)
+                  } catch { $false }
+              } | ForEach-Object {
+                  Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
+              }
+              $guiProc = $null
+              Start-Sleep -Milliseconds 500
+
+              # Verify uninstall --purge-data --yes preserves unrelated files in custom AGENT_TODOS_HOME
+              $unrelated = Join-Path $CustomRoot "unrelated-note.md"
+              [System.IO.File]::WriteAllText($unrelated, "keep unrelated note`n", $utf8NoBom)
+              & $TodoExe uninstall --purge-data --yes
+              if ($LASTEXITCODE -ne 0) { throw "todo uninstall --purge-data --yes failed" }
+              if (-not (Test-Path $unrelated)) { throw "unrelated-note.md was deleted by purge-data" }
+              $unrelatedContent = [System.IO.File]::ReadAllText($unrelated, $utf8NoBom)
+              if (-not $unrelatedContent.Contains("keep unrelated note")) {
+                  throw "unrelated-note.md content modified"
+              }
+              if (-not (Test-Path (Join-Path $UserSkillDir "my-notes.md"))) {
+                  throw "User-owned skill my-notes.md was deleted by uninstall"
+              }
+          } finally {
+              if ($guiProc -and -not $guiProc.HasExited) {
+                  Stop-Process -Id $guiProc.Id -Force -ErrorAction SilentlyContinue
+              }
+              [Environment]::SetEnvironmentVariable("AGENT_TODOS_HOME", $null, "User")
+          }
+
+      - name: Upload Ubuntu verification screenshot
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-screenshot-ubuntu
+          path: screenshot-ubuntu.png
+          if-no-files-found: error
+
+      - name: Upload Windows verification screenshot
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-screenshot-windows
+          path: screenshot-windows.png
+          if-no-files-found: error
