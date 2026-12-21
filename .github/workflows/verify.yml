@@ -159,8 +159,21 @@ jobs:
 
           HOME="$TEST_HOME" AGENT_TODOS_HOME="$CUSTOM_ROOT" "$CUSTOM_ROOT/bin/todo" agents --enable codex
 
-          # Re-run installer (upgrade) and verify tasks remain intact
-          run_installer
+          # Re-run installer (upgrade with --yes must refuse to overwrite user-owned .cursor skill,
+          # while upgrading without --yes preserves data & binaries safely).
+          if run_installer; then
+            echo "ERROR: installer --yes unexpectedly overwrote user-owned skill directory" >&2
+            exit 1
+          fi
+          test -f "$USER_SKILL_DIR/SKILL.md"
+          test -f "$USER_SKILL_DIR/sync_helper.py"
+          grep -Fq "my personal notes" "$USER_SKILL_DIR/my-notes.md"
+
+          if [ "$(uname -s)" = "Linux" ]; then
+            xvfb-run -a env HOME="$TEST_HOME" AGENT_TODOS_HOME="$CUSTOM_ROOT" NO_LAUNCH=1 sh scripts/install.sh --from-dir "$PWD/dist"
+          else
+            env HOME="$TEST_HOME" AGENT_TODOS_HOME="$CUSTOM_ROOT" NO_LAUNCH=1 sh scripts/install.sh --from-dir "$PWD/dist"
+          fi
           (
             cd "$WORK_DIR"
             SHOW_AFTER="$(HOME="$TEST_HOME" AGENT_TODOS_HOME="$CUSTOM_ROOT" "$CUSTOM_ROOT/bin/todo" show)"
@@ -311,8 +324,14 @@ jobs:
               if (-not (Test-Path "screenshot-windows.png")) { throw "Missing screenshot-windows.png" }
 
               # Upgrade while agent-todo.exe is running (verifies graceful stop before Copy-Item)
+              # Re-run without -Yes so the protected user-owned .cursor skill is untouched.
               $env:NO_LAUNCH = "1"
-              & .\scripts\install.ps1 -FromDir "$PWD\dist" -Yes
+              & .\scripts\install.ps1 -FromDir "$PWD\dist"
+              foreach ($f in @("SKILL.md", "sync_helper.py", "my-notes.md")) {
+                  if (-not (Test-Path (Join-Path $UserSkillDir $f))) {
+                      throw "User-owned skill file was deleted during upgrade: $f"
+                  }
+              }
 
               Push-Location $WorkDir
               try {

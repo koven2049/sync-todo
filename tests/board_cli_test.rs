@@ -18,7 +18,7 @@ struct TestEnv {
 impl TestEnv {
     fn new() -> Self {
         let tmp = TempDir::new().expect("create temp dir");
-        let base = fs::canonicalize(tmp.path()).expect("canonicalize temp dir");
+        let base = strip_windows_verbatim(fs::canonicalize(tmp.path()).expect("canonicalize temp dir"));
         let a = base.join("a");
         let b = base.join("b");
         for home in [&a, &b] {
@@ -123,15 +123,27 @@ impl TestEnv {
     }
 }
 
-fn path_to_file_uri(path: &Path) -> String {
+fn strip_windows_verbatim(path: PathBuf) -> PathBuf {
     let raw = path.to_string_lossy();
+    if let Some(rest) = raw.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
+    if let Some(rest) = raw.strip_prefix(r"\\?\") {
+        return PathBuf::from(rest);
+    }
+    path
+}
+
+fn path_to_file_uri(path: &Path) -> String {
+    let raw = path.to_string_lossy().replace('\\', "/");
+    let raw = raw.strip_prefix("//?/").unwrap_or(&raw);
     let mut encoded = String::from("file://");
     if !raw.starts_with('/') {
         encoded.push('/');
     }
     for byte in raw.as_bytes() {
         match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'/' => {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'/' | b':' => {
                 encoded.push(*byte as char);
             }
             _ => {
