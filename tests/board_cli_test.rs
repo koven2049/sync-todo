@@ -679,7 +679,7 @@ fn v2_custom_data_dir_obsidian_vault() {
     let cfg_path = env.cli_default(&env.a, &["config", "--path"], None, false);
     assert_eq!(
         cfg_path.trim(),
-        env.a.join(".agent-todos/config.json").to_string_lossy()
+        env.a.join(".agent-todos").join("config.json").to_string_lossy()
     );
     let cfg_json: Value =
         serde_json::from_str(&env.cli_default(&env.a, &["config"], None, false)).unwrap();
