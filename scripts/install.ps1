@@ -6,7 +6,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$Repo = if ($env:SYNC_TODO_REPO) { $env:SYNC_TODO_REPO } else { "koven2049/sync-todo" }
+$Repo = if ($env:SYNC_TODO_REPO) { $env:SYNC_TODO_REPO } else { "koven2049/agent-todo" }
 $Root = if ($env:AGENT_TODOS_HOME) { $env:AGENT_TODOS_HOME } else { Join-Path $env:USERPROFILE ".agent-todos" }
 $Platform = "windows-x86_64"
 

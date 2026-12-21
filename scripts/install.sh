@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-SYNC_TODO_REPO="${SYNC_TODO_REPO:-koven2049/sync-todo}"
+SYNC_TODO_REPO="${SYNC_TODO_REPO:-koven2049/agent-todo}"
 ROOT="${AGENT_TODOS_HOME:-$HOME/.agent-todos}"
 FROM_DIR=""
 ASSUME_YES=0

@@ -435,8 +435,25 @@ fn handle_uninstall(home: &Path, args: UninstallArgs) -> Result<Option<String>, 
             "state/app.lock",
             "state/sync.lock",
         ];
+        let current_exe_canon = std::env::current_exe()
+            .ok()
+            .and_then(|p| fs::canonicalize(p).ok());
         for rel in root_files {
-            remove_managed_file_if_exists(&root.join(rel))?;
+            let target = root.join(rel);
+            #[cfg(windows)]
+            {
+                if let (Some(cur), Ok(tgt)) = (&current_exe_canon, fs::canonicalize(&target)) {
+                    if *cur == tgt {
+                        eprintln!(
+                            "sync-todo: skipped removing running executable {}; remove it manually after exit",
+                            target.display()
+                        );
+                        continue;
+                    }
+                }
+            }
+            let _ = &current_exe_canon;
+            remove_managed_file_if_exists(&target)?;
         }
 
         for empty_dir in [
