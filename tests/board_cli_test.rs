@@ -653,7 +653,7 @@ fn v2_custom_data_dir_obsidian_vault() {
     let env = TestEnv::new();
     fs::remove_file(env.a.join(".agent-todos/board.json")).unwrap();
 
-    let vault = env.a.join("Documents/Obsidian/Todos");
+    let vault = env.a.join("Documents").join("Obsidian").join("Todos");
     let cfg = json!({
         "data_dir": "~/Documents/Obsidian/Todos"
     });
@@ -1117,7 +1117,7 @@ fn config_data_dir_change_migrates_existing_board() {
     env.add_default(&env.a, "重要项目任务");
 
     // Change data_dir to Obsidian vault
-    let vault1 = env.a.join("Documents/Obsidian/Todos");
+    let vault1 = env.a.join("Documents").join("Obsidian").join("Todos");
     let cfg_path = env.a.join(".agent-todos/config.json");
     let mut cfg: Value = serde_json::from_str(&fs::read_to_string(&cfg_path).unwrap()).unwrap();
     cfg["data_dir"] = json!("~/Documents/Obsidian/Todos");
@@ -1135,7 +1135,7 @@ fn config_data_dir_change_migrates_existing_board() {
     );
 
     // Change data_dir a second time to OneDrive
-    let vault2 = env.a.join("OneDrive/Todos");
+    let vault2 = env.a.join("OneDrive").join("Todos");
     cfg["data_dir"] = json!("~/OneDrive/Todos");
     fs::write(&cfg_path, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
 
@@ -1162,8 +1162,8 @@ fn custom_root_skill_bundle_and_md_failure_tolerance_and_sync_daemon() {
         .output()
         .unwrap();
     assert!(out.status.success());
-    let skill_text = fs::read_to_string(custom_root.join("skill/sync-todo/SKILL.md")).unwrap();
-    assert!(skill_text.contains(&custom_root.join("bin/todo").to_string_lossy().into_owned()));
+    let skill_text = fs::read_to_string(custom_root.join("skill").join("sync-todo").join("SKILL.md")).unwrap();
+    assert!(skill_text.contains(&custom_root.join("bin").join("todo").to_string_lossy().into_owned()));
 
     // 2. board.md write failure does not fail upsert/delete, while export does propagate
     fs::remove_file(custom_root.join("data/board.md")).unwrap();
