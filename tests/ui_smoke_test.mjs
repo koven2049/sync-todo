@@ -736,6 +736,7 @@ async function runTests() {
   // =========================================================================
   const gearBtn = app.querySelector('button[aria-label="管理接入的 Agent"]');
   assert.ok(gearBtn, 'Topbar gear button should exist');
+  assert.ok(gearBtn.querySelector('svg'), 'Topbar gear button should render crisp SVG icon');
   gearBtn.click();
   await flushMicrotasks();
 
@@ -1077,6 +1078,24 @@ async function runTests() {
   env.window.TodoApp.setLang('zh');
   assert.equal(env.window.TodoApp.getLang(), 'zh');
   assert.equal(app.querySelector('.head strong').textContent, '项目待办', 'ZH header should return to 项目待办');
+
+  // =========================================================================
+  // 10. Optimistic toggle rollback on backend error
+  // =========================================================================
+  const origSetTaskDone = mockBridge.setTaskDone;
+  mockBridge.setTaskDone = () => Promise.reject(new Error('disk full'));
+  mockState.projects = [makeProject()];
+  mockState.prefs = { theme: 0, folded: false, collapsed: [], selected: '', restoreHintDismissed: true };
+  await env.window.TodoApp.reset();
+  await flushMicrotasks();
+
+  const rollbackCb = app.querySelector('input[type="checkbox"][data-task-id="t_1"]');
+  assert.ok(rollbackCb, 'Task t_1 checkbox should exist before optimistic failure');
+  rollbackCb.click();
+  await flushMicrotasks();
+  assert.ok(app.querySelector('input[type="checkbox"][data-task-id="t_1"]'), 'Failed optimistic toggle should revert task back into active view');
+  assert.ok(app.querySelector('aside[role="alert"]')?.textContent.includes('更新失败'), 'Warning alert should appear on optimistic rollback');
+  mockBridge.setTaskDone = origSetTaskDone;
 
   env.clearTimers();
   console.log(`ALL UI SMOKE TESTS PASSED (ui/index.html size: ${htmlContent.length} chars / ${Buffer.byteLength(htmlContent, 'utf8')} bytes)`);

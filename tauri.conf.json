@@ -24,6 +24,7 @@
         "skipTaskbar": true,
         "resizable": true,
         "shadow": false,
+        "acceptFirstMouse": true,
         "visible": true
       }
     ],

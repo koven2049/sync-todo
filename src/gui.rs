@@ -42,6 +42,8 @@ struct AppState {
     last_height: Mutex<Option<u32>>,
     resizing: AtomicBool,
     pos_tx: Mutex<Option<mpsc::Sender<(i32, i32)>>>,
+    cached_agents: Mutex<Option<Vec<AgentInfo>>>,
+    suppress_watcher_until: Mutex<Option<Instant>>,
     _instance_lock: Option<fs::File>,
 }
 
@@ -206,10 +208,25 @@ fn capabilities_json() -> Value {
     })
 }
 
-fn build_snapshot_with_board(home: &Path, board_data: Board) -> Result<Value, String> {
-    let prefs = config::load_view_prefs(home);
-    let cfg = config::load_config(home)?;
-    let agent_list = agents::scan_agents(home, &cfg);
+fn get_or_scan_agents(
+    state: &AppState,
+    cfg: &config::AppConfig,
+    force_refresh: bool,
+) -> Vec<AgentInfo> {
+    if !force_refresh {
+        if let Some(cached) = state.cached_agents.lock().unwrap().clone() {
+            return cached;
+        }
+    }
+    let scanned = agents::scan_agents(&state.home, cfg);
+    *state.cached_agents.lock().unwrap() = Some(scanned.clone());
+    scanned
+}
+
+fn build_snapshot_with_board(state: &AppState, board_data: Board) -> Result<Value, String> {
+    let prefs = config::load_view_prefs(&state.home);
+    let cfg = config::load_config(&state.home)?;
+    let agent_list = get_or_scan_agents(state, &cfg, false);
     let wayland = is_wayland_session();
     Ok(serde_json::json!({
         "board": board_data,
@@ -221,13 +238,14 @@ fn build_snapshot_with_board(home: &Path, board_data: Board) -> Result<Value, St
     }))
 }
 
-fn build_snapshot(home: &Path) -> Result<Value, String> {
-    let board_data = board::load_board(home)?;
-    build_snapshot_with_board(home, board_data)
+fn build_snapshot(state: &AppState) -> Result<Value, String> {
+    let board_data = board::load_board(&state.home)?;
+    build_snapshot_with_board(state, board_data)
 }
 
-fn emit_board_updated(app: &AppHandle, home: &Path) {
-    if let Ok(snapshot) = build_snapshot(home) {
+fn emit_board_updated(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    if let Ok(snapshot) = build_snapshot(&state) {
         let _ = app.emit("board-updated", &snapshot);
     }
 }
@@ -404,20 +422,19 @@ fn open_with_system(target: &Path) {
 
 #[tauri::command]
 fn get_snapshot(state: State<'_, AppState>) -> Result<Value, String> {
-    build_snapshot(&state.home)
+    build_snapshot(&state)
 }
 
 #[tauri::command]
 fn set_task_done(
-    app: AppHandle,
     state: State<'_, AppState>,
     id: String,
     done: bool,
 ) -> Result<Value, String> {
+    *state.suppress_watcher_until.lock().unwrap() =
+        Some(Instant::now() + Duration::from_millis(800));
     let updated_board = board::set_done(&state.home, &id, Some(done))?;
-    let snapshot = build_snapshot_with_board(&state.home, updated_board)?;
-    let _ = app.emit("board-updated", &snapshot);
-    Ok(snapshot)
+    build_snapshot_with_board(&state, updated_board)
 }
 
 #[tauri::command]
@@ -434,8 +451,10 @@ fn confirm_delete_project(
     key: String,
     token: String,
 ) -> Result<Value, String> {
+    *state.suppress_watcher_until.lock().unwrap() =
+        Some(Instant::now() + Duration::from_millis(800));
     let updated_board = board::delete_project(&state.home, &key, &token)?;
-    build_snapshot_with_board(&state.home, updated_board)
+    build_snapshot_with_board(&state, updated_board)
 }
 
 #[tauri::command]
@@ -482,7 +501,7 @@ fn set_pinned(
 #[tauri::command]
 fn scan_agents(state: State<'_, AppState>) -> Result<Vec<AgentInfo>, String> {
     let cfg = config::load_config(&state.home)?;
-    Ok(agents::scan_agents(&state.home, &cfg))
+    Ok(get_or_scan_agents(&state, &cfg, true))
 }
 
 #[tauri::command]
@@ -493,6 +512,7 @@ fn apply_agents(
 ) -> Result<Value, String> {
     let mut cfg = config::load_config(&state.home)?;
     let applied_agents = agents::apply_agents(&state.home, &mut cfg, &selected_ids)?;
+    *state.cached_agents.lock().unwrap() = Some(applied_agents.clone());
     apply_window_level(&window, cfg.ui.always_on_top);
     let board_data = board::load_board(&state.home)?;
     let prefs = config::load_view_prefs(&state.home);
@@ -673,7 +693,7 @@ fn reset_auto_height(app: AppHandle, state: State<'_, AppState>) -> Result<(), S
     let mut prefs = config::load_view_prefs(&state.home);
     prefs.height = None;
     config::save_view_prefs(&state.home, &prefs)?;
-    emit_board_updated(&app, &state.home);
+    emit_board_updated(&app);
     Ok(())
 }
 
@@ -750,7 +770,17 @@ fn spawn_board_watcher(app: AppHandle, home: PathBuf) {
                     Err(mpsc::RecvTimeoutError::Disconnected) => return,
                 }
             }
-            emit_board_updated(&app, &home);
+            let suppressed = app
+                .state::<AppState>()
+                .suppress_watcher_until
+                .lock()
+                .unwrap()
+                .map(|until| Instant::now() < until)
+                .unwrap_or(false);
+            if suppressed {
+                continue;
+            }
+            emit_board_updated(&app);
         }
     });
 }
@@ -766,7 +796,7 @@ fn spawn_ssh_sync_loop(app: AppHandle, home: PathBuf) {
             }
 
             if board::ssh_exchange(&home).is_ok() {
-                emit_board_updated(&app, &home);
+                emit_board_updated(&app);
             }
             let wait_secs = cfg.sync.interval_sec.max(10);
             std::thread::sleep(Duration::from_secs(wait_secs));
@@ -840,7 +870,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
                             if next {
                                 let _ = window.set_focus();
                             }
-                            emit_board_updated(app, &home);
+                            emit_board_updated(app);
                         }
                     }
                 }
@@ -866,7 +896,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
                         let _ = window.set_focus();
                     }
                     let agent_list = config::load_config(&home)
-                        .map(|cfg| agents::scan_agents(&home, &cfg))
+                        .map(|cfg| get_or_scan_agents(&state, &cfg, true))
                         .unwrap_or_default();
                     let _ = app.emit("open-agents-modal", &agent_list);
                 }
@@ -877,7 +907,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
                             if !cfg.sync.peer.trim().is_empty()
                                 && board::ssh_exchange(&home).is_ok()
                             {
-                                emit_board_updated(&app_clone, &home);
+                                emit_board_updated(&app_clone);
                             }
                         }
                     });
@@ -942,6 +972,8 @@ pub fn run_app() {
             last_height: Mutex::new(None),
             resizing: AtomicBool::new(false),
             pos_tx: Mutex::new(Some(pos_tx)),
+            cached_agents: Mutex::new(None),
+            suppress_watcher_until: Mutex::new(None),
             _instance_lock: Some(instance_lock),
         })
         .invoke_handler(tauri::generate_handler![
@@ -979,6 +1011,19 @@ pub fn run_app() {
                         let _ = window
                             .set_size(LogicalSize::new(WINDOW_WIDTH as f64, clamped as f64));
                     }
+                }
+
+                #[cfg(target_os = "macos")]
+                {
+                    use tauri::window::{Effect, EffectState, EffectsBuilder};
+                    let _ = window.set_shadow(true);
+                    let _ = window.set_effects(
+                        EffectsBuilder::new()
+                            .effect(Effect::Popover)
+                            .state(EffectState::Active)
+                            .radius(14.0)
+                            .build(),
+                    );
                 }
 
                 // Float above open windows during first-run onboarding so the wizard is immediately visible.
