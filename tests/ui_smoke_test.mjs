@@ -1038,6 +1038,46 @@ async function runTests() {
   assert.equal(pinnedBtn.getAttribute('aria-pressed'), 'true', 'Pinned button aria-pressed should be true');
   assert.ok(pinnedBtn.querySelector('svg'), 'Pinned button should still render pushpin SVG icon');
 
+  // =========================================================================
+  // 9. English i18n mode (setLang('en') & switching back to 'zh')
+  // =========================================================================
+  mockState.projects = [
+    makeProject({
+      key: 'proj_en',
+      path: '/workspace/payment-api',
+      name: 'payment-api',
+      last_agent: 'Claude Code',
+      updated_at: '14:28',
+      current_stage: 'Stage 2',
+      stages: {
+        'Stage 2': {
+          tasks: [
+            { id: 'e_1', title: 'Verify webhook signatures', direction: 'API', done: false },
+            { id: 'e_2', title: 'Add refund idempotency lock', direction: 'Backend', done: true }
+          ]
+        }
+      }
+    })
+  ];
+  mockState.prefs = { theme: 1, folded: false, collapsed: [], selected: '', restoreHintDismissed: false };
+  mockState.pinned = false;
+  await env.window.TodoApp.reset();
+  await flushMicrotasks();
+
+  env.window.TodoApp.setLang('en');
+  assert.equal(env.window.TodoApp.getLang(), 'en');
+  assert.equal(app.querySelector('.head strong').textContent, 'Project Todos', 'EN header should be Project Todos');
+  const enTabs = app.querySelectorAll('nav.views button');
+  assert.equal(enTabs[0].textContent, 'Open', 'EN open tab should be Open');
+  assert.ok(enTabs[1].textContent.startsWith('Done '), 'EN done tab should start with Done ');
+  assert.equal(app.querySelector('.bar button.fold-btn').getAttribute('aria-label'), 'Collapse', 'EN fold button should be Collapse');
+  assert.equal(app.querySelector('.bar button.pin-btn').getAttribute('aria-label'), 'Pin', 'EN pin button should be Pin');
+  assert.ok(!/[\u4e00-\u9fff]/.test(app.textContent), 'EN board text should contain zero Chinese characters');
+
+  env.window.TodoApp.setLang('zh');
+  assert.equal(env.window.TodoApp.getLang(), 'zh');
+  assert.equal(app.querySelector('.head strong').textContent, '项目待办', 'ZH header should return to 项目待办');
+
   env.clearTimers();
   console.log(`ALL UI SMOKE TESTS PASSED (ui/index.html size: ${htmlContent.length} chars / ${Buffer.byteLength(htmlContent, 'utf8')} bytes)`);
 }

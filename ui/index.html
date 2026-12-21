@@ -416,8 +416,186 @@
     '修复': ['#ffa4aa', '#a8263c'],
     '接口': ['#c4b0ff', '#673c9b'],
     '调研': ['#ffb6db', '#932664'],
-    '架构': ['#93e6df', '#006764']
+    '架构': ['#93e6df', '#006764'],
+    'Frontend': ['#80dfff', '#00637b'],
+    'Backend': ['#b6cbff', '#254c9b'],
+    'Product': ['#ffcf89', '#864400'],
+    'QA': ['#9eeac1', '#13623c'],
+    'Test': ['#9eeac1', '#13623c'],
+    'Fix': ['#ffa4aa', '#a8263c'],
+    'API': ['#c4b0ff', '#673c9b'],
+    'Research': ['#ffb6db', '#932664'],
+    'Arch': ['#93e6df', '#006764']
   };
+  const THEME_NAMES_EN = ['Graphite', 'Warm White', 'Mint', 'Mist Blue', 'Lilac'];
+  const STRINGS = {
+    zh: {
+      appTitle: '项目待办',
+      completedTitle: '已完成',
+      tabOpen: '全部未完成',
+      tabDone: (n) => `已完成 ${n}`,
+      allProjects: '全部项目',
+      dragNote: '拖动便签',
+      manageAgents: '管理接入的 Agent',
+      collapse: '收起',
+      expand: '展开',
+      pin: '置顶',
+      unpin: '取消置顶',
+      pinTitle: '置顶（显示在普通窗口上方）',
+      unpinTitle: '取消置顶（回到桌面）',
+      waylandPinTitle: '当前 Wayland 会话由系统窗口菜单控制置顶',
+      projectRemain: (n, done) => `${n} 项${done ? '已完成' : '待办'}`,
+      currentStage: '当前阶段',
+      allProjectDone: '当前项目已全部完成',
+      noOpenTasks: '暂无未完成任务',
+      noDoneTasks: '暂无已完成任务',
+      noProjectDoneTasks: '该项目暂无已完成任务',
+      updatedBy: (agent, time) => `由 ${agent} 更新于 ${time}`,
+      restore: '恢复',
+      restoreAria: (title) => `恢复 ${title}`,
+      undo: '撤销',
+      restoreHint: '点「恢复」或取消勾选，即可移回待办。',
+      dismissRestoreTip: '不再显示恢复提示',
+      dismissRestoreTipTitle: '不再显示此提示',
+      deleteGroup: '删除整组待办',
+      deleteGroupAria: (name) => `删除「${name}」的整组待办`,
+      themeLabel: '便签主题',
+      resizeHeight: '调整高度',
+      resizeHeightTitle: '上下拖动调整高度，双击恢复自动高度',
+      confirmDeleteTitle: (name) => `删除「${name}」的全部待办？`,
+      confirmDeleteDesc: (total, rem) => `共 ${total} 项，其中 ${rem} 项未完成。删除后这些待办将永久移除，无法恢复。`,
+      cancel: '取消',
+      deleteForever: '永久删除',
+      deleting: '删除中…',
+      wizardTitle: '接入本机 AI 客户端',
+      wizardSub: '勾选要启用 sync-todo 技能的客户端（随时可改）：',
+      scanningAgents: '正在扫描本机客户端…',
+      detectedCount: (n) => `已检测到 ${n} 个客户端`,
+      selectAll: '全选',
+      clearAll: '清空',
+      badgeEnabled: '已启用',
+      badgeDetected: '已检测',
+      badgeOptional: '可选',
+      noAgentsDetected: '暂未检测到常见客户端目录，你仍可先使用桌面便笺，安装客户端后点右上角 ⚙ 一键接入',
+      otherAgents: (n) => `未检测到的其他客户端 (${n})`,
+      later: '稍后再说',
+      connectSelected: (n) => `接入所选 (${n})`,
+      connecting: '接入中…',
+      errSavePrefs: '显示设置保存失败',
+      errReadBoard: '暂时无法读取待办，正在重试',
+      errScanAgents: '扫描本机客户端失败，请稍后重试',
+      connectedNotice: (n) => `已接入 ${n} 个客户端，去项目里说「更新待办」试试！`,
+      errConnectAgents: '接入客户端失败，请检查目录权限后重试',
+      noticeDone: '已完成',
+      noticeRestored: '已恢复到待办',
+      errUpdateTask: '更新失败，请刷新后重试',
+      errPreviewDelete: '未能核对项目，请刷新后重试',
+      noticeDeleted: '已删除整组待办',
+      errConfirmDelete: '项目可能已变化，删除未完成。请重新核对后再试',
+      errPin: '置顶失败，请重试'
+    },
+    en: {
+      appTitle: 'Project Todos',
+      completedTitle: 'Done',
+      tabOpen: 'Open',
+      tabDone: (n) => `Done ${n}`,
+      allProjects: 'All projects',
+      dragNote: 'Drag sticky note',
+      manageAgents: 'Manage connected agents',
+      collapse: 'Collapse',
+      expand: 'Expand',
+      pin: 'Pin',
+      unpin: 'Unpin',
+      pinTitle: 'Pin on top of other windows',
+      unpinTitle: 'Unpin (return to desktop layer)',
+      waylandPinTitle: 'On Wayland, pin via your window manager menu',
+      projectRemain: (n, done) => `${n} ${done ? 'done' : 'open'}`,
+      currentStage: 'Current stage',
+      allProjectDone: 'All tasks in this project are done',
+      noOpenTasks: 'No open tasks',
+      noDoneTasks: 'No completed tasks',
+      noProjectDoneTasks: 'No completed tasks in this project',
+      updatedBy: (agent, time) => `Updated by ${agent} · ${time}`,
+      restore: 'Restore',
+      restoreAria: (title) => `Restore ${title}`,
+      undo: 'Undo',
+      restoreHint: 'Click Restore or uncheck to move back to Open.',
+      dismissRestoreTip: 'Dismiss restore tip',
+      dismissRestoreTipTitle: "Don't show this tip again",
+      deleteGroup: 'Delete project todos',
+      deleteGroupAria: (name) => `Delete all todos for ${name}`,
+      themeLabel: 'Sticky note theme',
+      resizeHeight: 'Resize height',
+      resizeHeightTitle: 'Drag vertically to resize; double-click for auto height',
+      confirmDeleteTitle: (name) => `Delete all todos for "${name}"?`,
+      confirmDeleteDesc: (total, rem) => `${total} tasks total (${rem} open). Permanently removes this group and cannot be undone.`,
+      cancel: 'Cancel',
+      deleteForever: 'Delete permanently',
+      deleting: 'Deleting…',
+      wizardTitle: 'Connect Local AI Agents',
+      wizardSub: 'Select agents to enable the sync-todo skill (editable anytime):',
+      scanningAgents: 'Scanning local agents…',
+      detectedCount: (n) => `${n} agent(s) detected`,
+      selectAll: 'Select all',
+      clearAll: 'Clear',
+      badgeEnabled: 'Connected',
+      badgeDetected: 'Detected',
+      badgeOptional: 'Optional',
+      noAgentsDetected: 'No known agent directories detected yet. You can still use the sticky note and click ⚙ anytime to connect.',
+      otherAgents: (n) => `Other supported agents (${n})`,
+      later: 'Later',
+      connectSelected: (n) => `Connect (${n})`,
+      connecting: 'Connecting…',
+      errSavePrefs: 'Failed to save display settings',
+      errReadBoard: 'Unable to read todos, retrying…',
+      errScanAgents: 'Failed to scan local agents, please retry',
+      connectedNotice: (n) => `Connected ${n} agent(s). Try "/sync-todo" in any project!`,
+      errConnectAgents: 'Failed to connect agents. Check folder permissions and retry.',
+      noticeDone: 'Done',
+      noticeRestored: 'Restored to Open',
+      errUpdateTask: 'Update failed, please retry',
+      errPreviewDelete: 'Could not verify project, please retry',
+      noticeDeleted: 'Project group deleted',
+      errConfirmDelete: 'Project changed on disk; delete cancelled. Please retry.',
+      errPin: 'Failed to toggle pin, please retry'
+    }
+  };
+
+  function resolveLang() {
+    const search = (window.location && typeof window.location.search === 'string')
+      ? window.location.search
+      : '';
+    const match = search.match(/[?&]lang=(en|zh)\b/i);
+    if (match) return match[1].toLowerCase();
+    const navLang = (window.navigator && typeof window.navigator.language === 'string')
+      ? window.navigator.language
+      : '';
+    if (navLang && !/^zh\b/i.test(navLang)) return 'en';
+    return 'zh';
+  }
+
+  let currentLang = resolveLang();
+  const t = (key, ...args) => {
+    const dict = STRINGS[currentLang] || STRINGS.zh;
+    const val = dict[key] ?? STRINGS.zh[key];
+    return typeof val === 'function' ? val(...args) : val;
+  };
+  const themeName = (idx) => (currentLang === 'en' ? THEME_NAMES_EN[idx] : THEMES[idx][0]) || THEMES[idx][0];
+  function applyDocLang() {
+    if (document.documentElement && typeof document.documentElement.setAttribute === 'function') {
+      document.documentElement.setAttribute('lang', currentLang === 'en' ? 'en' : 'zh-CN');
+    }
+    if ('title' in document) {
+      document.title = t('appTitle');
+    }
+  }
+  function setLang(lang) {
+    if (lang !== 'zh' && lang !== 'en') return currentLang;
+    currentLang = lang;
+    applyDocLang();
+    render();
+    return currentLang;
+  }
 
   const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch]);
@@ -817,7 +995,7 @@
       }
     }
     TodoBridge.savePrefs(buildPrefsPayload(state)).catch(() => {
-      setState({ warning: '显示设置保存失败' });
+      setState({ warning: t('errSavePrefs') });
     });
   }
 
@@ -928,7 +1106,7 @@
       setState({
         pending: '',
         confirm: null,
-        issue: '暂时无法读取待办，正在重试'
+        issue: t('errReadBoard')
       });
       return false;
     }
@@ -939,7 +1117,7 @@
       const snap = await TodoBridge.getSnapshot();
       return applySnapshot(snap, options);
     } catch (_) {
-      setState({ pending: '', confirm: null, issue: '暂时无法读取待办，正在重试' });
+      setState({ pending: '', confirm: null, issue: t('errReadBoard') });
       return false;
     }
   }
@@ -958,7 +1136,7 @@
       }
       setState(patch);
     } catch (_) {
-      setState({ agentsLoading: false, warning: '扫描本机客户端失败，请稍后重试' });
+      setState({ agentsLoading: false, warning: t('errScanAgents') });
     }
   }
 
@@ -1022,11 +1200,11 @@
         warning: ''
       };
       showNotice({
-        text: `已接入 ${appliedCount} 个客户端，去项目里说「更新待办」试试！`,
+        text: t('connectedNotice', appliedCount),
         wide: true
       }, 4800);
     } catch (_) {
-      setState({ pending: '', warning: '接入客户端失败，请检查目录权限后重试' });
+      setState({ pending: '', warning: t('errConnectAgents') });
     }
   }
 
@@ -1046,10 +1224,10 @@
         ok = await refreshSnapshot({ clearConfirm: true });
       }
       if (ok) {
-        showNotice(done ? { text: '已完成', undo: task } : { text: '已恢复到待办' });
+        showNotice(done ? { text: t('noticeDone'), undo: task } : { text: t('noticeRestored') });
       }
     } catch (_) {
-      setState({ pending: '', confirm: null, warning: '更新失败，请刷新后重试' });
+      setState({ pending: '', confirm: null, warning: t('errUpdateTask') });
     }
   }
 
@@ -1067,7 +1245,7 @@
       }
       setState({ pending: '', confirm: { ...info, path: project.path } });
     } catch (_) {
-      setState({ pending: '', confirm: null, warning: '未能核对项目，请刷新后重试' });
+      setState({ pending: '', confirm: null, warning: t('errPreviewDelete') });
     }
   }
 
@@ -1091,13 +1269,13 @@
         ok = await refreshSnapshot({ clearConfirm: true });
       }
       if (ok) {
-        showNotice({ text: '已删除整组待办' });
+        showNotice({ text: t('noticeDeleted') });
       }
     } catch (_) {
       setState({
         pending: '',
         confirm: null,
-        warning: '项目可能已变化，删除未完成。请重新核对后再试'
+        warning: t('errConfirmDelete')
       });
     }
   }
@@ -1111,7 +1289,7 @@
       const resolved = typeof res === 'boolean' ? res : nextPinned;
       setState({ pinned: resolved, warning: '' });
     } catch (_) {
-      setState({ folded: false, warning: '置顶失败，请重试' });
+      setState({ folded: false, warning: t('errPin') });
     }
   }
 
@@ -1187,14 +1365,14 @@
       className: 'note dialog',
       role: 'alertdialog',
       'aria-modal': 'true',
-      'aria-label': '删除整组待办',
+      'aria-label': t('deleteGroup'),
       style,
       onKeydown: (e) => { if (e.key === 'Escape') cancel(); }
     },
       h('div', { className: 'prompt' },
-        h('strong', null, `删除「${c.name}」的全部待办？`),
+        h('strong', null, t('confirmDeleteTitle', c.name)),
         duplicateName ? h('div', { className: 'confirmPath' }, c.path) : null,
-        h('p', null, `共 ${c.total} 项，其中 ${c.remaining} 项未完成。删除后这些待办将永久移除，无法恢复。`)
+        h('p', null, t('confirmDeleteDesc', c.total, c.remaining))
       ),
       h('div', { className: 'actions' },
         h('button', {
@@ -1202,13 +1380,13 @@
           className: 'control cancel-btn',
           disabled: Boolean(state.pending),
           onClick: cancel
-        }, '取消'),
+        }, t('cancel')),
         h('button', {
           type: 'button',
           className: 'control danger',
           disabled: Boolean(state.pending),
           onClick: handleConfirmDelete
-        }, state.pending ? '删除中…' : '永久删除')
+        }, state.pending ? t('deleting') : t('deleteForever'))
       )
     );
   }
@@ -1234,7 +1412,7 @@
         agent.detail ? h('span', { className: 'agentDetail' }, agent.detail) : null
       ),
       h('span', { className: 'agentBadge' + (agent.enabled ? ' on' : '') },
-        agent.enabled ? '已启用' : (agent.detected ? '已检测' : '可选'))
+        agent.enabled ? t('badgeEnabled') : (agent.detected ? t('badgeDetected') : t('badgeOptional')))
     );
   }
 
@@ -1255,38 +1433,38 @@
       className: 'note wizard',
       role: 'dialog',
       'aria-modal': 'true',
-      'aria-label': '接入本机 AI 客户端',
+      'aria-label': t('wizardTitle'),
       style,
       onKeydown: (e) => { if (e.key === 'Escape') dismissAgentsModal(); }
     },
-      h('div', { className: 'wizardHeader', title: '拖动便签', onMousedown: handleWindowDrag },
+      h('div', { className: 'wizardHeader', title: t('dragNote'), onMousedown: handleWindowDrag },
         h('div', { className: 'wizardTitleRow' },
           h('span', { className: 'mark' }, '⚙'),
-          h('strong', null, '接入本机 AI 客户端')
+          h('strong', null, t('wizardTitle'))
         ),
-        h('p', { className: 'wizardSub' }, '勾选要启用 sync-todo 技能的客户端（随时可改）：')
+        h('p', { className: 'wizardSub' }, t('wizardSub'))
       ),
       state.warning ? h('aside', { role: 'alert' }, state.warning) : null,
       h('div', { className: 'body wizardBody' },
         state.agentsLoading && !state.agents.length
-          ? h('div', { className: 'empty' }, '正在扫描本机客户端…')
+          ? h('div', { className: 'empty' }, t('scanningAgents'))
           : (detected.length > 0
             ? [
                 h('div', { className: 'agentToolbar' },
-                  h('span', null, `已检测到 ${detected.length} 个客户端`),
+                  h('span', null, t('detectedCount', detected.length)),
                   h('div', { className: 'agentQuick' },
                     h('button', {
                       type: 'button',
                       className: 'miniBtn',
                       disabled: Boolean(state.pending),
                       onClick: selectAllDetected
-                    }, '全选'),
+                    }, t('selectAll')),
                     h('button', {
                       type: 'button',
                       className: 'miniBtn',
                       disabled: Boolean(state.pending),
                       onClick: clearAll
-                    }, '清空')
+                    }, t('clearAll'))
                   )
                 ),
                 h('div', { className: 'agentList' },
@@ -1294,7 +1472,7 @@
                 )
               ]
             : h('div', { className: 'agentEmpty' },
-                '暂未检测到常见客户端目录，你仍可先使用桌面便笺，安装客户端后点右上角 ⚙ 一键接入')),
+                t('noAgentsDetected'))),
         undetected.length > 0
           ? h('div', { className: 'otherSection' },
               h('button', {
@@ -1307,7 +1485,7 @@
                   className: 'chevron' + (state.showUndetectedAgents ? '' : ' closed'),
                   'aria-hidden': 'true'
                 }),
-                h('span', null, `未检测到的其他客户端 (${undetected.length})`)
+                h('span', null, t('otherAgents', undetected.length))
               ),
               state.showUndetectedAgents
                 ? h('div', { className: 'agentList otherList' },
@@ -1322,13 +1500,13 @@
           className: 'control',
           disabled: Boolean(state.pending),
           onClick: dismissAgentsModal
-        }, '稍后再说'),
+        }, t('later')),
         h('button', {
           type: 'button',
           className: 'control primary',
           disabled: Boolean(state.pending),
           onClick: submitAgentsSelection
-        }, state.pending === 'agents' ? '接入中…' : `接入所选 (${state.agentSelection.length})`)
+        }, state.pending === 'agents' ? t('connecting') : t('connectSelected', state.agentSelection.length))
       )
     );
   }
@@ -1345,15 +1523,15 @@
     const total = visible.reduce((n, p) => n + countTasks(p, completed), 0);
     const doneTotal = projects.reduce((n, p) => n + countTasks(p, true), 0);
     const headTitle = completed
-      ? '已完成'
-      : (folded && selected && visible[0] ? visible[0].name : '项目待办');
+      ? t('completedTitle')
+      : (folded && selected && visible[0] ? visible[0].name : t('appTitle'));
 
     const isWideNotice = Boolean(notice && (notice.wide || (!notice.undo && String(notice.text).length > 14)));
     const canPin = !state.capabilities || state.capabilities.always_on_top !== false;
 
     return h('section', { className: 'note' + (folded ? ' folded' : ''), style },
       h('div', { className: 'bar' },
-        h('div', { className: 'head', title: '拖动便签', onMousedown: handleWindowDrag },
+        h('div', { className: 'head', title: t('dragNote'), onMousedown: handleWindowDrag },
           h('span', { className: 'mark' }, '✓'),
           h('strong', null, headTitle),
           h('span', { className: 'count' }, String(total))
@@ -1361,16 +1539,16 @@
         h('button', {
           type: 'button',
           className: 'control icon-btn',
-          title: '管理接入的 Agent',
-          'aria-label': '管理接入的 Agent',
+          title: t('manageAgents'),
+          'aria-label': t('manageAgents'),
           disabled: Boolean(pending),
           onClick: () => openAgentsModal()
         }, '⚙'),
         h('button', {
           type: 'button',
           className: 'control icon-btn fold-btn',
-          title: folded ? '展开' : '收起',
-          'aria-label': folded ? '展开' : '收起',
+          title: folded ? t('expand') : t('collapse'),
+          'aria-label': folded ? t('expand') : t('collapse'),
           'aria-expanded': String(!folded),
           onClick: () => changePrefs({ folded: !folded })
         }, createFoldIcon(Boolean(folded))),
@@ -1378,11 +1556,11 @@
           type: 'button',
           className: 'control icon-btn pin-btn',
           disabled: Boolean(pending) || !canPin,
-          'aria-label': (pinned && canPin) ? '取消置顶' : '置顶',
+          'aria-label': (pinned && canPin) ? t('unpin') : t('pin'),
           'aria-pressed': String(Boolean(pinned && canPin)),
           title: !canPin
-            ? '当前 Wayland 会话由系统窗口菜单控制置顶'
-            : (pinned ? '取消置顶（回到桌面）' : '置顶（显示在普通窗口上方）'),
+            ? t('waylandPinTitle')
+            : (pinned ? t('unpinTitle') : t('pinTitle')),
           onClick: handleTogglePin
         }, createPinIcon(Boolean(pinned && canPin)))
       ),
@@ -1392,12 +1570,12 @@
               type: 'button',
               'aria-pressed': String(!selected),
               onClick: () => changePrefs({ selected: '' })
-            }, '全部未完成'),
+            }, t('tabOpen')),
             h('button', {
               type: 'button',
               'aria-pressed': String(completed),
               onClick: () => changePrefs({ selected: DONE, closedDone: [], doneFilter: '' })
-            }, `已完成 ${doneTotal}`)
+            }, t('tabDone', doneTotal))
           )
         : null,
       !folded && (issue || warning)
@@ -1407,11 +1585,11 @@
         ? h('div', { className: 'body', 'data-body-key': `${selected}|${filter}` },
             completed && !state.restoreHintDismissed
               ? h('div', { className: 'restoreHint' },
-                  h('span', null, '点「恢复」或取消勾选，即可移回待办。'),
+                  h('span', null, t('restoreHint')),
                   h('button', {
                     type: 'button',
-                    'aria-label': '不再显示恢复提示',
-                    title: '不再显示此提示',
+                    'aria-label': t('dismissRestoreTip'),
+                    title: t('dismissRestoreTipTitle'),
                     onClick: () => changePrefs({ restoreHintDismissed: true })
                   }, '×')
                 )
@@ -1422,7 +1600,7 @@
                     type: 'button',
                     'aria-pressed': String(!filter),
                     onClick: () => setState({ doneFilter: '', closedDone: [] })
-                  }, '全部项目')
+                  }, t('allProjects'))
                 : null,
               projects.map((p) => h('button', {
                 type: 'button',
@@ -1438,7 +1616,7 @@
             ),
             !visible.length && !issue
               ? h('div', { className: 'empty' },
-                  completed ? (filter ? '该项目暂无已完成任务' : '暂无已完成任务') : '暂无未完成任务')
+                  completed ? (filter ? t('noProjectDoneTasks') : t('noDoneTasks')) : t('noOpenTasks'))
               : null,
             visible.map((p) => {
               const key = projectKey(p);
@@ -1460,21 +1638,21 @@
                   },
                     h('span', { className: 'chevron' + (closed ? ' closed' : ''), 'aria-hidden': 'true' }),
                     h('strong', { title: p.path }, p.name),
-                    h('span', { className: 'remain' }, `${remainingCount} 项${completed ? '已完成' : '待办'}`)
+                    h('span', { className: 'remain' }, t('projectRemain', remainingCount, completed))
                   ),
                   !completed && idOK(p.key)
                     ? h('button', {
                         type: 'button',
                         className: 'trash',
-                        title: '删除整组待办',
-                        'aria-label': `删除「${p.name}」的整组待办`,
+                        title: t('deleteGroup'),
+                        'aria-label': t('deleteGroupAria', p.name),
                         disabled: Boolean(pending),
                         onClick: () => handlePreviewDelete(p)
                       }, createTrashIcon())
                     : null
                 ),
                 !closed && !completed && !countTasks(p, false)
-                  ? h('div', { className: 'empty' }, '当前项目已全部完成')
+                  ? h('div', { className: 'empty' }, t('allProjectDone'))
                   : null,
                 !closed
                   ? stagesOf(p).map(([stageName, stageObj]) => {
@@ -1484,31 +1662,31 @@
                       return h('div', { className: 'stage' },
                         h('div', { className: isCurrent ? 'active' : 'sub' },
                           stageName,
-                          isCurrent ? h('span', { className: 'dot', title: '当前阶段' }) : null
+                          isCurrent ? h('span', { className: 'dot', title: t('currentStage') }) : null
                         ),
-                        tasks.map((t) => {
-                          const tagColors = TAGS[t.direction] || [ink, ink];
+                        tasks.map((task) => {
+                          const tagColors = TAGS[task.direction] || [ink, ink];
                           const tagColor = tagColors[themeIdx ? 1 : 0];
                           return h('div', { className: 'taskRow' },
-                            h('label', { className: t.done ? 'done' : '' },
+                            h('label', { className: task.done ? 'done' : '' },
                               h('input', {
                                 type: 'checkbox',
-                                checked: t.done,
+                                checked: task.done,
                                 disabled: Boolean(pending),
-                                'data-task-id': t.id,
-                                onChange: () => handleSetTaskDone(t, !t.done)
+                                'data-task-id': task.id,
+                                onChange: () => handleSetTaskDone(task, !task.done)
                               }),
-                              h('span', { className: 'title' }, t.title),
-                              h('span', { className: 'tag', style: { color: tagColor } }, t.direction)
+                              h('span', { className: 'title' }, task.title),
+                              h('span', { className: 'tag', style: { color: tagColor } }, task.direction)
                             ),
                             completed
                               ? h('button', {
                                   type: 'button',
                                   className: 'recover',
                                   disabled: Boolean(pending),
-                                  'aria-label': `恢复 ${t.title}`,
-                                  onClick: () => handleSetTaskDone(t, false)
-                                }, '恢复')
+                                  'aria-label': t('restoreAria', task.title),
+                                  onClick: () => handleSetTaskDone(task, false)
+                                }, t('restore'))
                               : null
                           );
                         })
@@ -1516,7 +1694,7 @@
                     })
                   : null,
                 !closed
-                  ? h('footer', null, `由 ${p.last_agent} 更新于 ${p.updated_at}`)
+                  ? h('footer', null, t('updatedBy', p.last_agent, p.updated_at))
                   : null
               );
             })
@@ -1538,16 +1716,16 @@
                           title: notice.undo.title,
                           disabled: Boolean(pending),
                           onClick: () => handleSetTaskDone(notice.undo, false)
-                        }, '撤销')
+                        }, t('undo'))
                       : null
                   )
                 : null,
-              h('div', { className: 'palette', role: 'group', 'aria-label': '便签主题' },
-                THEMES.map(([name, swatchColor], idx) => h('button', {
+              h('div', { className: 'palette', role: 'group', 'aria-label': t('themeLabel') },
+                THEMES.map(([, swatchColor], idx) => h('button', {
                   type: 'button',
                   className: 'swatch',
-                  title: name,
-                  'aria-label': name,
+                  title: themeName(idx),
+                  'aria-label': themeName(idx),
                   'aria-pressed': String(themeIdx === idx),
                   style: { background: swatchColor },
                   onClick: () => changePrefs({ theme: idx })
@@ -1558,8 +1736,8 @@
               className: 'grip',
               role: 'separator',
               'aria-orientation': 'horizontal',
-              'aria-label': '调整高度',
-              title: '上下拖动调整高度，双击恢复自动高度',
+              'aria-label': t('resizeHeight'),
+              title: t('resizeHeightTitle'),
               onMousedown: handleGripMouseDown,
               onDblclick: handleGripDoubleClick
             }, h('span', null))
@@ -1639,6 +1817,7 @@
   });
 
   async function init() {
+    applyDocLang();
     render();
     TodoBridge.listen('board-updated', (e) => {
       if (state.pending) return;
@@ -1660,6 +1839,8 @@
     THEMES,
     TAGS,
     escapeHtml,
+    getLang: () => currentLang,
+    setLang,
     getState: () => state,
     setState,
     applySnapshot,

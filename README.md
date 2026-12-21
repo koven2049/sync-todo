@@ -22,7 +22,7 @@ Trigger the same skill across **Claude Code**, **Codex**, **Antigravity**, **Cur
 
 | Active tasks | Completed & restore | Two-step delete |
 | --- | --- | --- |
-| [<img src="preview.png" width="220" alt="Active project tasks grouped by stage">](preview.png) | [<img src="completed.png" width="220" alt="Completed tasks with restore buttons">](completed.png) | [<img src="confirm-delete.png" width="220" alt="Two-step delete confirmation dialog">](confirm-delete.png) |
+| [<img src="docs/images/preview.en.png" width="220" alt="Active project tasks grouped by stage">](docs/images/preview.en.png) | [<img src="docs/images/completed.en.png" width="220" alt="Completed tasks with restore buttons">](docs/images/completed.en.png) | [<img src="docs/images/confirm-delete.en.png" width="220" alt="Two-step delete confirmation dialog">](docs/images/confirm-delete.en.png) |
 
 ## Quick start
 
